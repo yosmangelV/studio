@@ -182,7 +182,7 @@ Vídeo en tiempo real, vistas realistas con IA generativa, detección automátic
 
 - [x] One-pager (Fase 2)
 - [x] Spec técnica (Fase 3)
-- [x] T-01 a T-03: dominio y tests (64 tests con imágenes sintéticas, 18 dic 2026). Umbrales e índices de landmarks son valores de partida para ajustar en T-04
+- [x] T-01 a T-03: dominio y tests (63 tests con imágenes sintéticas, 18 dic 2026). Umbrales e índices de landmarks son valores de partida para ajustar en T-04
 - [ ] T-04 y T-05: banco de pruebas y puerta con el barbero
 - [ ] T-06 a T-13: piloto
 - [ ] T-14: prueba en móviles reales
