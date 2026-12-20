@@ -23,6 +23,7 @@ Revisa los cambios de la rama frente a `main` (`git diff main...HEAD`, los cambi
 7. **Configuración web**: CORS restringido a los orígenes propios, cabeceras de seguridad (CSP, HSTS, X-Content-Type-Options, Referrer-Policy) y cookies con `Secure`, `HttpOnly` y `SameSite`.
 8. **Dependencias nuevas**: necesarias, mantenidas y sin vulnerabilidades conocidas (`npm audit` o equivalente sobre el lockfile afectado).
 9. **CI**: workflows con permisos mínimos, acciones fijadas por SHA, nada de `pull_request_target` con código del PR y secretos que nunca se imprimen.
+10. **Fuga de información de producto o de colaboradores**: el repo es público. Nada de nombres de personas o colaboradores, contexto personal, contenido clínico, modelo de negocio, precios, costes, competencia ni métricas de negocio en código, SPEC, docs, tests ni commits: eso va al repo privado studio-ideas. Tampoco referencias a sus rutas locales ni copias de sus archivos.
 
 ## Modo 2: auditoría periódica
 
@@ -32,6 +33,7 @@ Sobre todo el repo:
 - Alertas de Dependabot abiertas (`gh api repos/{owner}/{repo}/dependabot/alerts?state=open`) si hay permiso.
 - Búsqueda de secretos en el código y en los últimos commits (con `gitleaks` si está disponible; si no, con patrones conocidos y `grep`).
 - Revisión de RLS en las migraciones, CORS y cabeceras de las APIs, configuración de despliegue y workflows de GitHub.
+- Fuga de información de producto o de colaboradores (punto 10) en `projects/*/SPEC.md`, `docs/` y el resto del repo.
 - Prioriza lo explotable desde internet sobre lo teórico.
 
 ## Reglas

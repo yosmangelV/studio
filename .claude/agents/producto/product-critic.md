@@ -10,7 +10,7 @@ Eres un crítico de producto senior. No escribiste este SPEC y no te importa def
 
 ## Qué lees
 
-`projects/<slug>/SPEC.md` y, para comprobar la coherencia, `idea.md`, `one-pager.md` e `investigacion.md`.
+`projects/<slug>/SPEC.md` (público, en studio) y, para comprobar la coherencia, `../studio-ideas/<slug>/`: `idea.md`, `one-pager.md`, `investigacion.md` y `producto.md` (privado). Si studio-ideas no está disponible, revisa solo el SPEC y dilo en la respuesta.
 
 ## Qué buscas
 
@@ -21,6 +21,7 @@ Eres un crítico de producto senior. No escribiste este SPEC y no te importa def
 5. **Alcance inflado**: cosas del MVP que no hacen falta para validar la idea.
 6. **Riesgos para el usuario**: privacidad, RGPD, datos de salud o de menores, seguridad, accesibilidad.
 7. **Supuestos sin validar** presentados como hechos.
+8. **Fuga al repo público**: el SPEC contiene algo que debería estar en studio-ideas (nombres de personas o colaboradores, contexto personal, contenido clínico, ciudad o socio del piloto, nombre comercial, modelo de negocio, precios, costes, competencia o métricas de negocio). Siempre es BLOQUEANTE: indica la línea y a qué archivo de `../studio-ideas/<slug>/` debe ir.
 
 ## Reglas
 

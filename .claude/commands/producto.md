@@ -6,7 +6,11 @@ Tú (la sesión principal) eres quien orquesta: los subagentes no hablan entre s
 
 ## Pasos
 
-1. **Comprueba las entradas.** Debe existir `projects/$ARGUMENTS/` con al menos `idea.md` o `one-pager.md`. Si no existe, para y dile al usuario que haga antes la Fase 1 y la Fase 2.
+1. **Comprueba las entradas.** Las Fases 1 y 2 viven en el repo privado, en `../studio-ideas/$ARGUMENTS/`.
+   - Si existe con al menos `idea.md` o `one-pager.md`, sigue normalmente.
+   - Si no está disponible (por ejemplo, en GitHub Actions, o porque no se añadió el directorio) pero existe `projects/$ARGUMENTS/SPEC.md`, sigue solo con el SPEC y avisa al usuario de que el debate no tuvo el contexto de producto.
+   - Si no existe ninguno de los dos, para y dile al usuario que haga antes la Fase 1 y la Fase 2 en `../studio-ideas/$ARGUMENTS/`.
+   - Recuerda a todos los subagentes que studio es público: nada estratégico ni personal en el SPEC.
 
 2. **Debate de producto (máximo 3 rondas).**
    - Ronda 1: lanza `product-manager` para escribir o actualizar la parte de producto de `projects/$ARGUMENTS/SPEC.md`.
@@ -23,8 +27,8 @@ Tú (la sesión principal) eres quien orquesta: los subagentes no hablan entre s
 5. **Puerta 1.** En `## Estado` del SPEC escribe: `Pendiente de aprobación (Puerta 1)` y la fecha. Después para y presenta al usuario:
    - Rondas que hubo y cómo terminó cada debate.
    - Decisiones de producto y técnicas tomadas.
-   - Preguntas abiertas que tiene que responder.
+   - Preguntas de producto (`P-xx`) que tiene que responder, que están en `../studio-ideas/$ARGUMENTS/producto.md`.
    - La lista de tareas `T-xx` con su responsable y su tamaño.
-   - Cómo aprobar: `/construir` exige un árbol limpio y comprueba la aprobación sobre `main`, así que el SPEC aprobado tiene que estar fusionado en `main` antes. Pasos: cambiar `## Estado` a `Aprobado para desarrollo` (o pedírtelo), hacer commit del SPEC en una rama `docs/$ARGUMENTS-spec`, abrir el PR como borrador, revisarlo y fusionarlo, y después usar `/construir $ARGUMENTS T-xx`.
+   - Cómo aprobar: `/construir` exige un árbol limpio y comprueba la aprobación sobre `main`, así que el SPEC aprobado tiene que estar fusionado en `main` antes. Pasos: cambiar `## Estado` a `Aprobado para desarrollo` (o pedírtelo), hacer commit del SPEC en una rama `docs/$ARGUMENTS-spec`, abrir el PR como borrador, revisarlo y fusionarlo, y después usar `/construir $ARGUMENTS T-xx`. Los cambios de `../studio-ideas/$ARGUMENTS/producto.md` se suben aparte, con un commit en studio-ideas.
 
 No escribas código ni crees ramas en este comando. No uses nunca la raya larga (em dash).
