@@ -63,3 +63,6 @@ projects/boxing-gym/.env
 
 # Storybook for Angular writes webpack stats here when build-storybook has statsJson (TurboSnap)
 noop-out/
+
+# Claude Code per-checkout settings (local paths, extra directories)
+.claude/settings.local.json
