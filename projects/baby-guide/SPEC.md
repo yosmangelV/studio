@@ -75,9 +75,9 @@ Evaluado en el instante `now`:
 
 1. Se divide el intervalo `[now - sustainMin, now)` en `sustainMin / windowMin` bloques consecutivos de `windowMin` minutos, alineados a `now`. Con el defecto: 12 bloques de 10 min.
 2. Cada bloque es semiabierto `[inicio, fin)`. Una contracción cuenta en el bloque donde cae su `start`. Una contracción en curso (`end = null`) cuenta.
-3. El criterio se cumple si **todos** los bloques tienen al menos `minCount` contracciones.
+3. El criterio se cumple si **todos** los bloques tienen al menos `minCount` contracciones **y** existe al menos una contracción con `start <= now - sustainMin`, es decir, ha pasado el tiempo sostenido completo desde la primera. Sin esta condición, con contracciones en los minutos 0, 5, ..., 115, los bloques alineados a `now = t0 + 119 min` ya cumplirían (caso B).
 4. `blocksMet` es el número de bloques consecutivos más recientes que cumplen (para mostrar progreso: "8 de 12 bloques").
-5. Cuando pasa a `met` por primera vez en la sesión, se guarda `alertShownAt`. Si después deja de cumplirse, el estado vuelve a `not-met`, pero el aviso ya mostrado queda registrado.
+5. `evaluateCriterion` es pura y no conoce la sesión. El registro del aviso lo hace `recordAlert(session, status)` del reducer de sesión (T-02): si `status` es `met` y `alertShownAt` es `null`, guarda `status.since`; en cualquier otro caso devuelve la sesión sin cambios. Si después deja de cumplirse, el estado vuelve a `not-met`, pero el aviso ya mostrado queda registrado. La facade llama a `recordAlert` tras cada evaluación y persiste la sesión.
 
 Hipótesis a confirmar con la matrona: que "sostenido" signifique sin ningún bloque por debajo del mínimo (sin tolerancia). Si dice otra cosa, solo cambia `evaluateCriterion`.
 
@@ -88,14 +88,14 @@ Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar
 | Id | Tarea | Criterio de aceptación |
 |---|---|---|
 | T-01 | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
-| T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove` | Funciones puras. No permite dos contracciones en curso ni `end < start` |
+| T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove`, `recordAlert` | Funciones puras. No permite dos contracciones en curso ni `end < start`. `recordAlert` cumple la parte de `alertShownAt` del caso F |
 | T-03 | Estadísticas: último intervalo, intervalo medio y duración media en la última ventana | Con menos de 2 contracciones, el intervalo es `null`, no 0 |
-| T-04 | `evaluateCriterion(contractions, criterion, now)` | Pasan los casos A a J |
+| T-04 | `evaluateCriterion(contractions, criterion, now)` | Pasan los casos A a J (en F, solo el resultado `not-met`) |
 | T-05 | `SessionStore` con adaptador `localStorage` (esquema versionado) | Al reabrir la app se recupera la sesión; un JSON corrupto no rompe el arranque (sesión nueva y aviso) |
 | T-06 | Scaffold: proyecto `baby-guide` en `angular.json`, Capacitor, service worker, `design.md`, `tokens.baby-guide.scss` y `contrast.config.json` del producto; ruta de stories de baby-guide en `.storybook/main.ts` | `ng build baby-guide` y `npx cap sync` pasan; `npm run test:contrast` incluye el producto; Storybook muestra la sección "Baby Guide" |
 | T-06b | Design-system: Button tamaño `xl`, molécula `Notice` (info y aviso), organismo `EmergencyBar` (botones de llamada) | Cada uno con story de todas sus variantes en claro y oscuro, exportado en `public-api.ts`, `test:contrast` en verde |
 | T-07 | Pantalla contador con Button `xl`, StripedList, `CounterDisplay` y `CriterionProgress` | Stories de `CounterDisplay` y `CriterionProgress` (vacío, en curso, cumplido); botón de 88 px mínimo; tras 2 contracciones muestra intervalo y duración media |
-| T-08 | `EmergencyBar` fija con 112 y teléfono del hospital (`tel:`) | Visible en todas las pantallas; un toque abre la llamada. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story) |
+| T-08 | `EmergencyBar` fija con 112, teléfono del hospital (`tel:`) y botón "Señales de alarma" | Visible en todas las pantallas; un toque abre la llamada, y el botón de señales abre la lista de T-09 sin salir de la pantalla actual. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story) |
 | T-09 | Guía "Cuándo ir al hospital" y lista de señales de alarma, con Card, Typography y `Notice` | Cada frase con fuente y página; `Notice` "Sin revisar por profesional" visible; story de la guía |
 | T-10 | Ajustes con FormField e Input: criterio (con presets), teléfono, semanas | Si semanas menor de 37, se propone el preset PRETERM; los cambios se guardan al momento; errores de validación visibles en la story |
 | T-11 | `TimeToGoCard` a pantalla completa + vibración (`@capacitor/haptics`) + pantalla activa (`@capacitor-community/keep-awake`) | Story de la tarjeta; el aviso salta en el tick siguiente al cumplirse el criterio; `Notice` de que la app debe quedarse abierta |
@@ -112,7 +112,7 @@ Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la pr
 | C | 2 cada 10 min, `now = t0 + 120 min` | `met` |
 | D | 3 cada 10 min durante 130 min | `met` |
 | E | Como C, pero un bloque intermedio tiene solo 1 | `not-met`, `blocksMet` igual a los bloques posteriores al hueco |
-| F | Se cumple en C y luego pasan 25 min sin contracciones | `not-met`; `alertShownAt` se conserva |
+| F | Se cumple en C y luego pasan 25 min sin contracciones | `not-met` (T-04); tras `recordAlert`, `alertShownAt` conserva el instante de C (T-02) |
 | G | Criterio 2/10/60, 2 cada 10 min, `now = t0 + 60 min` | `met` |
 | H | La segunda contracción del último bloque sigue en curso (`end = null`) | Cuenta: `met` si el resto cumple |
 | I | Una contracción empieza exactamente en el límite entre dos bloques | Cuenta en el bloque posterior (semiabierto) |
@@ -136,7 +136,7 @@ Guías semana a semana, posparto, salud mental, compartir con pareja, IA/RAG, ba
 
 - **Segundo plano:** el criterio solo se evalúa con la app abierta. Keep-awake lo mitiga; no hay garantía con la pantalla bloqueada (se comprueba en T-12).
 - **iOS:** la firma con Apple ID gratuita caduca a los 7 días. Instalar el 20 o 21 dic, o usar la versión web.
-- **Plazo:** si el 20 dic no están T-01 a T-08, se usa el plan B en papel (tabla con el criterio y cronómetro).
+- **Plazo:** si el 20 dic no están T-01 a T-08, T-11 (aviso) y T-12 (prueba en el móvil real) completas y en verde, se usa el plan B en papel (criterio, señales de alarma, 112, teléfono del hospital y cronómetro).
 
 ## Preguntas abiertas
 

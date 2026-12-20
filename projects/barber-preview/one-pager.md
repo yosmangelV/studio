@@ -28,7 +28,7 @@ La barbería pone un QR; el cliente lo escanea sin crear cuenta. Elige uno de lo
 | --- | --- | --- |
 | Acceso por QR o enlace de la barbería, sin cuenta | Must | Escanear el QR abre el catálogo de esa barbería en menos de 5 s sin pedir registro. |
 | Catálogo de 10 cortes con ficha "a quién le queda bien" | Must | Los 10 cortes confirmados aparecen con maqueta y ficha de forma de cara y tipo de pelo. |
-| Prueba del corte sobre la selfie, sin alterar la cara | Must | Con una selfie frontal, el corte se superpone y la cara de las cejas hacia abajo queda idéntica al original. |
+| Prueba del corte sobre la selfie, sin alterar la cara | Must | Con una selfie frontal, el corte se superpone y la piel de la cara de las cejas hacia abajo queda idéntica al original, salvo una franja estrecha junto al pelo (patillas, barba) donde se difumina el borde. Detalle en el invariante de `SPEC.md`. |
 | Pantalla "Enséñaselo a tu barbero" | Must | El corte elegido se ve a pantalla completa con su nombre, listo para enseñarlo en la silla. |
 | La imagen solo la tiene el cliente | Must | Ni la selfie ni el resultado salen del móvil salvo que el cliente lo comparta él mismo. |
 | Guardar o compartir la imagen con marca de agua de la barbería | Should | |
@@ -62,7 +62,7 @@ La barbería pone un QR; el cliente lo escanea sin crear cuenta. Elige uno de lo
 1. **Esta semana:** prueba técnica (T-04) con 10 a 15 selfies reales de distinto largo de pelo, tono de piel y tipo de pelo, y 2 cortes (taper fade y buzz cut). Criterio: el barbero no lo ve como peluca.
 2. Cerrar con el barbero las dudas abiertas (app de reservas, precio, clientes por semana, fotos de sus cortes).
 3. Probar la demo de PenteIA para comparar calidad y si cambia la cara.
-4. Revisión legal breve del flujo sin envío a la barbería, y número de barberías de Madrid en el censo de locales.
+4. Revisión legal breve del flujo sin envío automático a la barbería, incluido el caso en que el cliente le comparte la imagen por su cuenta (y si la barbería puede conservarla), también con menores. Y número de barberías de Madrid en el censo de locales.
 5. Si la prueba técnica pasa, montar el piloto de 4 a 8 semanas y, al cerrarlo, ofrecer precio de fundador a 3 a 5 barberías de Madrid.
 
 **Nivel de despliegue recomendado para empezar: 0 (prototipo).** El supuesto que decide todo es técnico (que la superposición sea creíble) y se comprueba con un prototipo local antes de construir app, catálogo o backend.

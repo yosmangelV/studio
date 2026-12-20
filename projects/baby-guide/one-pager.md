@@ -34,7 +34,7 @@ Una PWA instalable, sin cuentas ni servidor, que cronometra contracciones y avis
 |---|---|---|
 | Contador de contracciones (inicio/fin con un toque) | Must | Tras registrar 2 contracciones, muestra intervalo y duración media de la ventana actual |
 | Aviso "es momento de ir" con criterio configurable | Must | Con 2/10/120, el aviso salta solo al cumplirse 120 min sostenidos; los casos A a J pasan en tests |
-| Señales de alarma siempre visibles + 112 + teléfono hospital | Must | Desde cualquier pantalla, un toque abre la llamada al 112 o al teléfono configurado |
+| Señales de alarma siempre visibles + 112 + teléfono hospital | Must | Desde cualquier pantalla, la barra fija muestra las señales de alarma a un toque, y otro toque abre la llamada al 112 o al teléfono configurado |
 | Guía "Cuándo ir al hospital" con fuentes | Must | Cada afirmación cita fuente y página, y la guía muestra "sin revisar" hasta que la lea la matrona |
 | Funciona sin conexión, datos solo en el dispositivo | Must | En modo avión se registra una sesión completa y sigue ahí al reabrir la app |
 | Pantalla siempre activa durante la sesión (Wake Lock) | Should | |
@@ -60,7 +60,7 @@ No aplica en el MVP. Gratuita, código abierto, coste casi cero (hosting estáti
 - **Clínico (crítico):** el criterio 2/10/120 viene de una lectura automática del PDF (p. 10). Sin confirmar leyendo la página ni con la matrona para este caso concreto.
 - **Contenido:** textos de alarma sin revisión profesional. Mitigación: solo frases de protocolos citados, marca "sin revisar".
 - **Técnico:** en PWA la alerta no funciona con la app cerrada ni siempre con pantalla bloqueada. Hay que probarlo en el móvil real.
-- **Plazo:** 4 días hasta la fecha prevista. Plan B obligatorio: tabla en papel con el criterio y el cronómetro del móvil.
+- **Plazo:** 4 días hasta la fecha prevista. Plan B obligatorio: hoja impresa con la tabla del criterio, las señales de alarma, el 112 y el teléfono del hospital, más el cronómetro del móvil.
 - **Stack (decidido en Fase 3):** Angular + design-system con Storybook + Capacitor, sin Ionic. Detalle en `SPEC.md`.
 - **Legal:** si se distribuye, revisar si es producto sanitario (MDR UE 2017/745). RGPD art. 9: riesgo bajo mientras los datos no salgan del dispositivo. El epub de hipnoparto no se puede copiar (derechos de autor).
 - **Motivación:** tras el parto el uso propio desaparece. ¿Hay ganas reales de seguir con la versión pública?
@@ -68,11 +68,12 @@ No aplica en el MVP. Gratuita, código abierto, coste casi cero (hosting estáti
 
 ## 9. Próximos pasos
 
-1. **Hoy:** decidir stack y leer la p. 10 del PDF de la guía hospitalaria para confirmar el criterio. Imprimir el plan B en papel.
+1. **Hoy:** decidir stack y leer la p. 10 del PDF de la guía hospitalaria para confirmar el criterio. Imprimir el plan B en papel (criterio, señales de alarma y teléfonos).
 2. **Mañana:** lanzar un agente solo con el dominio (T-01 a T-05) y los tests de los casos A a J, sin interfaz.
 3. **19-20 dic:** interfaz mínima (contador, aviso, alarmas, guía) e instalar la PWA en los dos móviles.
 4. **20 dic:** prueba de 1 hora en el móvil real con pantalla bloqueada; documentar lo que falle en la interfaz.
-5. **Después del parto:** pedir a la matrona que revise la guía y el teléfono, y pasar `investigador-de-mercado` antes de ampliar alcance.
+5. **Antes de usarla:** confirmar con la matrona o el hospital que el criterio se aplica a este caso, y comprobar el teléfono de la maternidad. Si no se puede confirmar a tiempo, la app no se usa para decidir: se sigue el plan B en papel con lo que indique el hospital y, ante cualquier duda, se llama.
+6. **Después del parto:** pedir a la matrona que revise la guía completa y pasar `investigador-de-mercado` antes de ampliar alcance.
 
 ---
 

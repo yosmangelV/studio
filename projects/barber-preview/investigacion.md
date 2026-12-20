@@ -77,7 +77,7 @@ Datos de la [guía oficial del Image Segmenter](https://developers.google.com/ed
 
 **Nuevas preguntas**
 - ¿Cuántas barberías hay en Madrid? (censo de locales del Ayuntamiento)
-- Decidido el 19/12/2026: la barbería no recibe fotos porque no tiene base legal para guardarlas; el cliente se queda la imagen y decide si la comparte. Falta confirmar con revisión legal que así no hace falta consentimiento, tampoco de menores de 14 años.
+- Decidido el 19/12/2026: la barbería no recibe fotos porque no tiene base legal para guardarlas; el cliente se queda la imagen y decide si la comparte. Falta confirmar con revisión legal que así no hace falta consentimiento, tampoco de menores de 14 años. La revisión debe cubrir también el caso en que el cliente le envía la imagen a la barbería por su cuenta y si esta puede conservarla.
 - ¿Probar PenteIA con su demo para comparar la calidad y si cambia la cara?
 
 ## Fuentes

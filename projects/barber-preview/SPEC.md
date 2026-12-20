@@ -83,15 +83,15 @@ interface FaceAnalysis { landmarks: Point[]; hairMask: Float32Array; width: numb
 
 ## Pipeline de prueba del corte (definición exacta)
 
-1. **Entrada:** `<input type="file" accept="image/*" capture="user">`. Se corrige la orientación EXIF (`createImageBitmap` con `imageOrientation: 'from-image'`) y se reduce a 1024 px en el lado mayor.
+1. **Entrada:** `<input type="file" accept="image/*" capture="user">`. Se corrige la orientación EXIF (`createImageBitmap` con `imageOrientation: 'from-image'`) y se reduce a 1024 px en el lado mayor. Esa copia reducida es la referencia del invariante de la cara: la comparación bit a bit es contra ella, no contra el archivo original.
 2. **Control de calidad (`checkSelfie`):** exactamente una cara; giro e inclinación dentro de umbral; ancho de cara de al menos un porcentaje mínimo de la imagen; luminancia media de la cara por encima de un mínimo. Si falla, mensaje concreto y se pide otra foto. Umbrales iniciales en la prueba técnica (T-04), ajustables.
 3. **Piel de la cara:** polígono del contorno de la cara del `FaceLandmarker` menos la máscara de pelo (`faceSkinFromLandmarks`). Incluye ojos y cejas, lo que solo amplía la zona protegida.
 4. **Silueta de la cabeza:** elipse del cráneo estimada a partir de los landmarks (frente, sienes, mandíbula).
 5. **"Rapar":** dentro de la elipse, los píxeles de pelo se rellenan con el tono de piel (mediana de una zona de la frente sin pelo) con sombreado suave hacia los bordes. Fuera de la elipse, los píxeles de pelo se rellenan con fondo extendido desde los vecinos. Bordes con difuminado.
 6. **Encaje:** transformación de semejanza (escala, rotación, traslación) por mínimos cuadrados entre `anchors` del PNG y los landmarks equivalentes de la cara. Se compone el PNG encima.
-7. **Salida:** marca de agua de la barbería y exportación JPEG.
+7. **Salida:** marca de agua de la barbería y exportación PNG. Se descarta JPEG porque la compresión con pérdida cambia píxeles de la zona protegida y rompería el invariante en el archivo exportado.
 
-**Invariante de la cara:** los píxeles de piel de la cara **de la línea de las cejas hacia abajo**, a más de `featherRadius` píxeles del pelo, quedan idénticos al original, bit a bit (`protectedFaceMask` en `domain/try-on.ts`). Ningún paso del pipeline, tampoco el PNG del corte, puede escribirlos. Por encima de las cejas el corte sí puede tapar la frente (flequillos como el French crop). Es lo que diferencia el producto y se comprueba en tests.
+**Invariante de la cara:** los píxeles de piel de la cara **de la línea de las cejas hacia abajo**, a más de `featherRadius` píxeles del pelo, quedan idénticos a la copia reducida del paso 1, bit a bit. La franja de `featherRadius` junto al pelo queda fuera de la garantía, como acuerda el one-pager. La zona protegida la calcula `protectedFaceMask` en `domain/try-on.ts`. Ningún paso del pipeline, tampoco el PNG del corte, puede escribirlos. Por encima de las cejas el corte sí puede tapar la frente (flequillos como el French crop). Es lo que diferencia el producto y se comprueba en tests.
 
 Mientras el proyecto no esté en `angular.json` (T-06), los tests del dominio se ejecutan con `npx vitest run --root projects/barber-preview/src/app/domain`.
 
@@ -175,14 +175,14 @@ Vídeo en tiempo real, vistas realistas con IA generativa, detección automátic
 - ¿Quién diseña los PNG de los 10 cortes y cuánto cuesta? ¿Puede el barbero aportar fotos de sus trabajos como base?
 - Texto de las fichas: sesión con el barbero para dictarlo.
 - Dominio y alojamiento estático del piloto.
-- Revisión RGPD (hipótesis a confirmar): si ni PreCorte ni la barbería reciben la imagen, no hay tratamiento por nuestra parte que necesite consentimiento, tampoco de menores de 14 años. Confirmar con una revisión legal antes del piloto.
+- Revisión RGPD (hipótesis a confirmar): si ni PreCorte ni la barbería reciben la imagen, no hay tratamiento por nuestra parte que necesite consentimiento, tampoco de menores de 14 años. El cliente sí puede enviársela a la barbería por su cuenta desde la hoja de compartir: la revisión legal previa al piloto debe cubrir esa recepción voluntaria y si la barbería puede conservarla, también con menores.
 - Métricas del piloto sin backend: ¿basta con una nota semanal del barbero (clientes que le enseñan un corte, cambios de idea a mitad) o se añade una analítica sin cookies?
 
 ## Estado
 
 - [x] One-pager (Fase 2)
 - [x] Spec técnica (Fase 3)
-- [x] T-01 a T-03: dominio y tests (63 tests con imágenes sintéticas, 18 dic 2026). Umbrales e índices de landmarks son valores de partida para ajustar en T-04
+- [ ] T-01 a T-03: dominio y tests (63 tests con imágenes sintéticas, 18 dic 2026) hechos en la rama `feat/barber-preview-spike` (PR #75); se marcan cuando esté en `main`, y T-04 no empieza antes. Umbrales e índices de landmarks son valores de partida para ajustar en T-04
 - [ ] T-04 y T-05: banco de pruebas y puerta con el barbero
 - [ ] T-06 a T-13: piloto
 - [ ] T-14: prueba en móviles reales
