@@ -1,4 +1,4 @@
-/** Domain types for PreCorte. Pure TypeScript: no Angular, no DOM. */
+/** Domain types for barber-preview. Pure TypeScript: no Angular, no DOM. */
 
 export const HAIRCUT_IDS = [
   'modern-mullet',
