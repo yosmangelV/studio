@@ -1,75 +1,155 @@
-# Baby Guide App — Spec
+# Brújula Bebé: Spec técnica "Parto 0.1"
 
-## Descripción
+**Fase 3** · 18 dic 2026 · Entrada: `one-pager.md`. La visión larga (backend, IA, tiendas, tracking) está en `VISION.md` y queda fuera de este alcance.
 
-Aplicación móvil y web que funciona como el "manual que viene con el bebé". Diseñada para padres primerizos que necesitan respuestas rápidas en situaciones de estrés (3am, bebé llorando, una mano libre). Combina contenido curado con IA para dar respuestas verificadas y contextuales.
+Meta única: que los creadores lo usen en el parto (parto próximo). Nivel de despliegue 1 (demo): solo en sus propios móviles.
 
-## Caso de Uso Principal
+## Decisiones cerradas
 
-> "Bebé llorando, 3am, cerebro frito — necesito una respuesta en 30 segundos."
+| Tema | Decisión |
+|---|---|
+| Frontend | Angular 21 standalone, signals, OnPush (reglas de `CLAUDE.md`) |
+| UI | Componentes del design-system (`projects/design-system`). Sin Ionic |
+| Nativo | Capacitor (instalación en el móvil, vibración, pantalla activa) |
+| Storybook | Todo componente de interfaz tiene story con todas sus variantes, en claro y oscuro |
+| Plataformas | Build nativo Android (APK instalado a mano) y/o iOS (Xcode, firma personal). Web con service worker como respaldo |
+| Backend | Ninguno. Sin cuentas, sin red, sin telemetría |
+| Persistencia | Solo en el dispositivo, detrás de una interfaz (`SessionStore`) |
+| Contenido | Datos estáticos tipados en el código, con fuente y estado de revisión |
+| Tests | Vitest. El dominio se prueba sin Angular |
+| Estilos | Tokens del design-system + `tokens.baby-guide.scss` para la marca. Dark mode obligatorio (uso de madrugada) |
 
-No es para prepararse con tiempo, es para el momento exacto en que no sabes qué hacer.
+Por qué sin Ionic: si la interfaz sale del design-system, a Ionic solo le quedarían navegación y estilos, que chocan con los tokens y con `test:contrast`. Lo nativo que hace falta (instalar, vibrar, pantalla activa) lo da Capacitor por sí solo. Coste asumido: las tareas de interfaz llevan algo más de trabajo por las stories; a cambio, cada pantalla se revisa en Storybook antes de llegar al móvil y los componentes nuevos sirven a otras apps.
 
-## UX / Navegación
+Dónde va cada componente:
 
-### Home contextual
-- Sabe la edad/semana del bebé → muestra info relevante para ese momento del desarrollo
-- Ejemplo: "Semana 3 — es normal que llore más por la tarde, aquí te explicamos por qué"
+- **Reutilizable** (sirve a otras apps): design-system, en `atoms`, `molecules` u `organisms`, exportado en `public-api.ts`.
+- **Propio de baby-guide**: `projects/baby-guide/src/app/shared/`, con su story bajo el título `Baby Guide/...`. Storybook incluye `projects/baby-guide/**/*.stories.ts` (T-06).
 
-### Botones de pánico (contextuales por hora del día)
-- **3am**: "No duerme", "Llora sin parar", "Tiene gases"
-- **10am**: "No quiere comer", "Tummy time", "Muy irritable"
-- **7pm**: "Rutina de baño", "Cómo lo duermo", "Sobreestimulado"
-- Acceso inmediato, sin navegar
+## Arquitectura
 
-### Búsqueda
-- Siempre disponible como fallback
-- Para cuando sabes lo que buscas ("cómo hacer que eructe")
+```
+projects/baby-guide/src/app/
+├── domain/        ← TypeScript puro, sin Angular. Tipos, reducer, estadísticas, criterio
+├── data/          ← SessionStore (interfaz + adaptador), contenido de guía y alarmas
+├── features/
+│   ├── counter/   ← smart: pantalla del contador (facade con signals)
+│   ├── guide/     ← dumb: guía "Cuándo ir al hospital"
+│   └── settings/  ← smart: criterio, teléfono, semanas de gestación
+└── shared/        ← dumb, con story: display del contador, progreso del criterio, tarjeta "es momento de ir"
+```
 
-## Contenido
+Flujo: la UI llama a la facade; la facade aplica el reducer del dominio, guarda en `SessionStore` y expone `computed()` con estadísticas y estado del criterio. Un tick cada 30 s recalcula el criterio aunque no haya contracciones nuevas.
 
-### Estrategia híbrida
-1. **Contenido curado** — artículos, videos, técnicas paso a paso seleccionados manualmente. Confiable porque lo elegiste tú.
-2. **AI-asistido** — Claude API con fuentes pediátricas verificadas para preguntas no cubiertas. Información contrastada, nunca inventada.
+## Modelo de dominio
 
-La calidad de la información es crítica — es sobre un bebé.
+```ts
+type EpochMs = number;
 
-## Tracking (opcional)
+interface Contraction { id: string; start: EpochMs; end: EpochMs | null } // end null = en curso
 
-El usuario puede registrar: tomas, sueño, pañales.
+interface Criterion {
+  minCount: number;    // contracciones por ventana. Defecto 2
+  windowMin: number;   // tamaño de la ventana en minutos. Defecto 10
+  sustainMin: number;  // tiempo sostenido en minutos. Defecto 120
+}
 
-- La app funciona sin tracking
-- Con tracking → sugerencias más precisas ("Han pasado 3h desde la última toma, probablemente tiene hambre")
-- Completamente opt-in, sin fricción obligatoria
+interface Settings {
+  criterion: Criterion;
+  hospitalPhone: string | null; // sin valor por defecto: no está en la guía publicada
+  gestationWeeks: number | null;
+}
 
-## Stack
+interface Session { id: string; contractions: Contraction[]; alertShownAt: EpochMs | null }
 
-- **Frontend**: Angular + Ionic + Capacitor
-- **Plataformas**: iOS (App Store) + Android (Play Store) + Web — mismo codebase
-- **Backend**: Node.js
-- **AI**: Claude API (fuentes pediátricas verificadas)
-- **Base de datos**: por definir
+type CriterionStatus =
+  | { kind: 'not-met'; blocksMet: number; blocksNeeded: number }
+  | { kind: 'met'; since: EpochMs };
+```
 
-## Decisiones Técnicas Pendientes
+Presets: `DEFAULT` = 2/10/120 (guía hospitalaria de referencia, p. 10). `PRETERM` = 2/10/60 (menos de 37 semanas: acudir si no ceden en 1 h). Validación: enteros, `minCount` 1 a 10, `windowMin` 1 a 60, `sustainMin` múltiplo de `windowMin` y 10 a 240.
 
-- [ ] Base de datos (Supabase, Firebase, PostgreSQL?)
-- [ ] Auth (cuenta propia o Google/Apple login?)
-- [ ] ¿Compartir cuenta con pareja?
-- [ ] Estrategia de contenido curado (CMS o archivos estáticos?)
-- [ ] Cómo verificar fuentes en las respuestas AI
+### Regla del criterio (definición exacta)
 
-## Secciones de contenido (borrador)
+Evaluado en el instante `now`:
 
-- Desarrollo por semana/mes
-- Sueño (técnicas, rutinas, señales de cansancio)
-- Alimentación (lactancia, fórmula, introducción de sólidos)
-- Llanto (diagnóstico, causas, técnicas de calma)
-- Salud (señales de alarma, cuándo llamar al médico)
-- Hitos del desarrollo
+1. Se divide el intervalo `[now - sustainMin, now)` en `sustainMin / windowMin` bloques consecutivos de `windowMin` minutos, alineados a `now`. Con el defecto: 12 bloques de 10 min.
+2. Cada bloque es semiabierto `[inicio, fin)`. Una contracción cuenta en el bloque donde cae su `start`. Una contracción en curso (`end = null`) cuenta.
+3. El criterio se cumple si **todos** los bloques tienen al menos `minCount` contracciones.
+4. `blocksMet` es el número de bloques consecutivos más recientes que cumplen (para mostrar progreso: "8 de 12 bloques").
+5. Cuando pasa a `met` por primera vez en la sesión, se guarda `alertShownAt`. Si después deja de cumplirse, el estado vuelve a `not-met`, pero el aviso ya mostrado queda registrado.
+
+Hipótesis a confirmar con la matrona: que "sostenido" signifique sin ningún bloque por debajo del mínimo (sin tolerancia). Si dice otra cosa, solo cambia `evaluateCriterion`.
+
+## Tareas
+
+Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar T-06. T-06b va antes de las pantallas. Toda tarea de interfaz cumple además: OnPush, signals, tokens, AA y story con variantes en claro y oscuro.
+
+| Id | Tarea | Criterio de aceptación |
+|---|---|---|
+| T-01 | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
+| T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove` | Funciones puras. No permite dos contracciones en curso ni `end < start` |
+| T-03 | Estadísticas: último intervalo, intervalo medio y duración media en la última ventana | Con menos de 2 contracciones, el intervalo es `null`, no 0 |
+| T-04 | `evaluateCriterion(contractions, criterion, now)` | Pasan los casos A a J |
+| T-05 | `SessionStore` con adaptador `localStorage` (esquema versionado) | Al reabrir la app se recupera la sesión; un JSON corrupto no rompe el arranque (sesión nueva y aviso) |
+| T-06 | Scaffold: proyecto `baby-guide` en `angular.json`, Capacitor, service worker, `design.md`, `tokens.baby-guide.scss` y `contrast.config.json` del producto; ruta de stories de baby-guide en `.storybook/main.ts` | `ng build baby-guide` y `npx cap sync` pasan; `npm run test:contrast` incluye el producto; Storybook muestra la sección "Baby Guide" |
+| T-06b | Design-system: Button tamaño `xl`, molécula `Notice` (info y aviso), organismo `EmergencyBar` (botones de llamada) | Cada uno con story de todas sus variantes en claro y oscuro, exportado en `public-api.ts`, `test:contrast` en verde |
+| T-07 | Pantalla contador con Button `xl`, StripedList, `CounterDisplay` y `CriterionProgress` | Stories de `CounterDisplay` y `CriterionProgress` (vacío, en curso, cumplido); botón de 88 px mínimo; tras 2 contracciones muestra intervalo y duración media |
+| T-08 | `EmergencyBar` fija con 112 y teléfono del hospital (`tel:`) | Visible en todas las pantallas; un toque abre la llamada. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story) |
+| T-09 | Guía "Cuándo ir al hospital" y lista de señales de alarma, con Card, Typography y `Notice` | Cada frase con fuente y página; `Notice` "Sin revisar por profesional" visible; story de la guía |
+| T-10 | Ajustes con FormField e Input: criterio (con presets), teléfono, semanas | Si semanas menor de 37, se propone el preset PRETERM; los cambios se guardan al momento; errores de validación visibles en la story |
+| T-11 | `TimeToGoCard` a pantalla completa + vibración (`@capacitor/haptics`) + pantalla activa (`@capacitor-community/keep-awake`) | Story de la tarjeta; el aviso salta en el tick siguiente al cumplirse el criterio; `Notice` de que la app debe quedarse abierta |
+| T-12 | Prueba en el móvil real | 1 h con pantalla bloqueada y en segundo plano; resultado anotado en este archivo |
+
+## Casos de prueba del criterio (T-04)
+
+Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la primera contracción.
+
+| Caso | Situación | Resultado esperado |
+|---|---|---|
+| A | Sin contracciones | `not-met`, `blocksMet` 0 |
+| B | 2 contracciones cada 10 min durante 119 min, `now = t0 + 119 min` | `not-met` |
+| C | 2 cada 10 min, `now = t0 + 120 min` | `met` |
+| D | 3 cada 10 min durante 130 min | `met` |
+| E | Como C, pero un bloque intermedio tiene solo 1 | `not-met`, `blocksMet` igual a los bloques posteriores al hueco |
+| F | Se cumple en C y luego pasan 25 min sin contracciones | `not-met`; `alertShownAt` se conserva |
+| G | Criterio 2/10/60, 2 cada 10 min, `now = t0 + 60 min` | `met` |
+| H | La segunda contracción del último bloque sigue en curso (`end = null`) | Cuenta: `met` si el resto cumple |
+| I | Una contracción empieza exactamente en el límite entre dos bloques | Cuenta en el bloque posterior (semiabierto) |
+| J | Sesión que cruza la medianoche (22:30 a 00:30) | Mismo resultado que C: todo en epoch ms, sin horas locales |
+
+## Contenido (T-09)
+
+Fuente principal: guía oficial de información y recomendaciones para embarazo, parto y posparto de un hospital público español (PDF). La referencia exacta se guarda fuera del repo.
+
+- **Acudir a urgencias** (p. 10): hemorragia, pérdida de líquido, dolor abdominal intenso, contracciones frecuentes y regulares, fiebre elevada, dolor de cabeza muy intenso, picor en palmas y plantas, cualquier signo nuevo que no se considere normal.
+- **Posparto** (p. 31): fiebre de más de 38 grados, sangrado abundante, dolor importante en mamas o herida. Fuera del MVP; se guarda como dato, no se muestra.
+- **Movimiento fetal disminuido:** la guía no lo cubre. Fuente por decidir; hasta entonces solo "Ante cualquier duda, llama" sin criterio numérico.
+
+Reglas: frases tomadas de la fuente, sin parafrasear criterios clínicos. Nada del epub de hipnoparto. Cada entrada lleva `{ text, source, page, reviewed: false }`.
+
+## Fuera de alcance
+
+Guías semana a semana, posparto, salud mental, compartir con pareja, IA/RAG, backend, cuentas, tiendas, notificaciones en segundo plano.
+
+## Riesgos técnicos
+
+- **Segundo plano:** el criterio solo se evalúa con la app abierta. Keep-awake lo mitiga; no hay garantía con la pantalla bloqueada (se comprueba en T-12).
+- **iOS:** la firma con Apple ID gratuita caduca a los 7 días. Instalar el 20 o 21 dic, o usar la versión web.
+- **Plazo:** si el 20 dic no están T-01 a T-08, se usa el plan B en papel (tabla con el criterio y cronómetro).
+
+## Preguntas abiertas
+
+- ¿Qué móviles tenéis, Android, iPhone o uno de cada? Decide el camino de instalación de T-06.
+- Criterio 2/10/120 y regla de "sostenido": confirmar leyendo la p. 10 y con la matrona.
+- Teléfono de la maternidad o paritorio del hospital.
+- Fuente para movimiento fetal disminuido.
 
 ## Estado
 
-- [x] Spec del producto (5 rondas de feedback)
-- [ ] Arquitectura técnica
-- [ ] Setup del proyecto
-- [ ] MVP
+- [x] One-pager (Fase 2)
+- [x] Spec técnica (Fase 3)
+- [ ] T-01 a T-05: dominio y tests
+- [ ] T-06 y T-06b: scaffold y componentes del design-system
+- [ ] T-07 a T-11: pantallas
+- [ ] T-12: prueba en el móvil real
