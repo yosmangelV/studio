@@ -68,11 +68,12 @@ El estado de la invitación sale de Supabase: un usuario invitado que no ha acep
 Dependencia nueva `get_current_student` en `app/auth.py`, para todos los endpoints "míos" (pedidos, clases):
 
 1. Exige el permiso `student` en el JWT.
-2. Busca el alumno por `auth_user_id = sub`.
-3. Sin alumno enlazado → **403**. Alumno con `is_active = false` → **403** con `detail` "Cuenta inactiva", para que la app muestre un mensaje claro.
-4. Devuelve el alumno. Los endpoints usan **su** `id`: nunca aceptan `student_id` en la URL, el body ni la query.
+2. Rechaza con **403** cualquier token que lleve `admin`, antes de buscar al alumno. Hoy `system_access.permissions` acepta cualquier lista y `require_student` también admite `admin`, así que esta dependencia no reutiliza `require_student` tal cual ([ADR 0005](../../../docs/decisions/0005-boxing-gym-student-accounts.md), punto 3).
+3. Busca el alumno por `auth_user_id = sub`.
+4. Sin alumno enlazado → **403**. Alumno con `is_active = false` → **403** con `detail` "Cuenta inactiva", para que la app muestre un mensaje claro.
+5. Devuelve el alumno. Los endpoints usan **su** `id`: nunca aceptan `student_id` en la URL, el body ni la query.
 
-Un admin que no es alumno no pasa por esta dependencia: los endpoints de alumno y los de admin son distintos.
+Un token de admin nunca se resuelve a un alumno, aunque su usuario esté enlazado a una fila de `students`: los endpoints de alumno y los de admin son distintos.
 
 ---
 
@@ -101,7 +102,7 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 
 - Dar acceso invita y pone los permisos en `app_metadata`. Un fallo en Supabase no deja alumnos a medias.
 - Reenviar: 204 si la invitación está pendiente, 409 sin cuenta o con la cuenta activa, y 403 si no es admin.
-- `get_current_student`: 403 sin permiso `student`, sin alumno enlazado o con el alumno inactivo.
+- `get_current_student`: 403 sin permiso `student`, con permiso `admin` (aunque también tenga `student` y un alumno enlazado), sin alumno enlazado o con el alumno inactivo.
 - `tests/test_router_guards.py` sigue pasando: el router nuevo declara su guard.
 
 ---
