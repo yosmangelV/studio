@@ -78,6 +78,7 @@ Evaluado en el instante `now`:
 3. El criterio se cumple si **todos** los bloques tienen al menos `minCount` contracciones **y** existe al menos una contracción con `start <= now - sustainMin`, es decir, ha pasado el tiempo sostenido completo desde la primera. Sin esta condición, con contracciones en los minutos 0, 5, ..., 115, los bloques alineados a `now = t0 + 119 min` ya cumplirían (caso B).
 4. `blocksMet` es el número de bloques consecutivos más recientes que cumplen (para mostrar progreso: "8 de 12 bloques").
 5. `evaluateCriterion` es pura y no conoce la sesión. El registro del aviso lo hace `recordAlert(session, status)` del reducer de sesión (T-02): si `status` es `met` y `alertShownAt` es `null`, guarda `status.since`; en cualquier otro caso devuelve la sesión sin cambios. Si después deja de cumplirse, el estado vuelve a `not-met`, pero el aviso ya mostrado queda registrado. La facade llama a `recordAlert` tras cada evaluación y persiste la sesión.
+6. **Entre ticks:** `met` puede durar menos que el intervalo del tick (30 s), por ejemplo cuando se cumple justo en el límite de un bloque y el instante siguiente un bloque pierde una contracción. Como los bloques son semiabiertos, el estado solo puede cambiar en los instantes `start + k * windowMin` de cada contracción (`k` de 0 a `sustainMin / windowMin`). `firstMetBetween(contractions, criterion, from, to)` evalúa la regla en cada uno de esos instantes dentro de `(from, to]` y en `to`, y devuelve el primero que da `met`, o `null`. En cada tick la facade lo llama con el intervalo desde el tick anterior y, si devuelve un instante, muestra el aviso y lo pasa a `recordAlert` aunque en `now` ya no se cumpla.
 
 Hipótesis a confirmar con la matrona: que "sostenido" signifique sin ningún bloque por debajo del mínimo (sin tolerancia). Si dice otra cosa, solo cambia `evaluateCriterion`.
 
@@ -90,7 +91,7 @@ Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar
 | T-01 | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
 | T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove`, `recordAlert` | Funciones puras. No permite dos contracciones en curso ni `end < start`. `recordAlert` cumple la parte de `alertShownAt` del caso F |
 | T-03 | Estadísticas: último intervalo, intervalo medio y duración media en la última ventana | Con menos de 2 contracciones, el intervalo es `null`, no 0 |
-| T-04 | `evaluateCriterion(contractions, criterion, now)` | Pasan los casos A a J (en F, solo el resultado `not-met`) |
+| T-04 | `evaluateCriterion(contractions, criterion, now)` y `firstMetBetween(contractions, criterion, from, to)` | Pasan los casos A a K (en F, solo el resultado `not-met`) |
 | T-05 | `SessionStore` con adaptador `localStorage` (esquema versionado) | Al reabrir la app se recupera la sesión; un JSON corrupto no rompe el arranque (sesión nueva y aviso) |
 | T-06 | Scaffold: proyecto `baby-guide` en `angular.json`, Capacitor, service worker, `design.md`, `tokens.baby-guide.scss` y `contrast.config.json` del producto; ruta de stories de baby-guide en `.storybook/main.ts` | `ng build baby-guide` y `npx cap sync` pasan; `npm run test:contrast` incluye el producto; Storybook muestra la sección "Baby Guide" |
 | T-06b | Design-system: Button tamaño `xl`, molécula `Notice` (info y aviso), organismo `EmergencyBar` (botones de llamada) | Cada uno con story de todas sus variantes en claro y oscuro, exportado en `public-api.ts`, `test:contrast` en verde |
@@ -98,7 +99,7 @@ Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar
 | T-08 | `EmergencyBar` fija con 112, teléfono del hospital (`tel:`) y botón "Señales de alarma" | Visible en todas las pantallas; un toque abre la llamada, y el botón de señales abre la lista de T-09 sin salir de la pantalla actual. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story) |
 | T-09 | Guía "Cuándo ir al hospital" y lista de señales de alarma, con Card, Typography y `Notice` | Cada frase con fuente y página; `Notice` "Sin revisar por profesional" visible; story de la guía |
 | T-10 | Ajustes con FormField e Input: criterio (con presets), teléfono, semanas | Si semanas menor de 37, se propone el preset PRETERM; los cambios se guardan al momento; errores de validación visibles en la story |
-| T-11 | `TimeToGoCard` a pantalla completa + vibración (`@capacitor/haptics`) + pantalla activa (`@capacitor-community/keep-awake`) | Story de la tarjeta; el aviso salta en el tick siguiente al cumplirse el criterio; `Notice` de que la app debe quedarse abierta |
+| T-11 | `TimeToGoCard` a pantalla completa + vibración (`@capacitor/haptics`) + pantalla activa (`@capacitor-community/keep-awake`) | Story de la tarjeta; el aviso salta en el tick siguiente al cumplirse el criterio, aunque el cumplimiento haya durado menos que el tick (caso K); `Notice` de que la app debe quedarse abierta |
 | T-12 | Prueba en el móvil real | 1 h con pantalla bloqueada y en segundo plano; resultado anotado en este archivo |
 
 ## Casos de prueba del criterio (T-04)
@@ -117,6 +118,7 @@ Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la pr
 | H | La segunda contracción del último bloque sigue en curso (`end = null`) | Cuenta: `met` si el resto cumple |
 | I | Una contracción empieza exactamente en el límite entre dos bloques | Cuenta en el bloque posterior (semiabierto) |
 | J | Sesión que cruza la medianoche (22:30 a 00:30) | Mismo resultado que C: todo en epoch ms, sin horas locales |
+| K | Inicios en 0:00 y 4:00, y para cada `k` de 1 a 11 en `10k:01` y `10k+4:01`; ticks en 120:10 y 120:40 | `evaluateCriterion` da `not-met` en los dos ticks, pero `firstMetBetween(t0 + 119:40, t0 + 120:10)` devuelve `t0 + 120:00` y el aviso salta en el tick de 120:10 |
 
 ## Contenido (T-09)
 
