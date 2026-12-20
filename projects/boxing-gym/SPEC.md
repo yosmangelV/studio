@@ -28,10 +28,6 @@ Dueño de una escuela de boxeo. Proyecto en fases — arranca como herramienta d
 - **Módulo de clases**: calendario, inscripción de alumnos, capacidad máxima
 - Acceso de alumnos a la app
 
-### Futuro (no en roadmap aún)
-- Videos de ejercicios asociados a clases
-- Suscripciones para entrenamientos en casa
-
 ## Stack
 
 | Capa | Tecnología |
