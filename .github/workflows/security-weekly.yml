@@ -1,0 +1,47 @@
+name: Security audit (weekly)
+
+# Runs the security-auditor agent over the whole repo every Monday and opens an
+# issue with the report. Can also be started by hand from the Actions tab.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 50
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Usa el subagente security-auditor en modo auditoría periódica sobre todo el repositorio ${{ github.repository }}.
+            Después crea un issue con `gh issue create`, con el título "Auditoría de seguridad semanal" seguido de la fecha de hoy y la etiqueta "security" si existe.
+            El cuerpo del issue es el informe completo del auditor, en español, sin mostrar nunca el valor de un secreto.
+            Si no hay hallazgos, crea igualmente el issue indicando "Sin hallazgos" y las comprobaciones ejecutadas.
+          claude_args: |
+            --max-turns 80
+            --allowedTools "Agent,Read,Glob,Grep,WebSearch,WebFetch,Bash(npm audit:*),Bash(pip:*),Bash(pip-audit:*),Bash(python3:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*),Bash(gh api:*),Bash(gh issue create:*),Bash(gh label list:*)"
