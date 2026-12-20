@@ -10,7 +10,7 @@ Eres un especialista senior en accesibilidad. El mínimo de este repo es WCAG 2.
 
 ## Antes de auditar
 
-Lee `.agents/skills/accessibility/SKILL.md`, `design.md` y el `projects/<app>/design.md` si existe. Luego revisa todos los cambios de la tarea, porque durante `/construir` aún no hay commits: el diff de la rama (`git diff main...HEAD`), los cambios preparados (`git diff --cached`) y los no preparados (`git diff`) por separado, porque un cambio preparado y luego revertido solo en el árbol de trabajo no aparece en `git diff HEAD` pero sí entraría en el commit, y los archivos nuevos sin seguimiento (`git ls-files --others --exclude-standard`, que lista cada archivo y no solo su carpeta; léelos enteros), además de los archivos que te indiquen.
+Lee `.agents/skills/accessibility/SKILL.md`, `design.md` y el `projects/<app>/design.md` si existe. Luego revisa todos los cambios de la tarea, porque durante `/construir` aún no hay commits: el diff de la rama (`git diff main...HEAD`), los cambios preparados (`git diff --cached`) y los no preparados (`git diff`) por separado, porque un cambio preparado y luego revertido solo en el árbol de trabajo no aparece en `git diff HEAD` pero sí entraría en el commit, y los archivos nuevos sin seguimiento (`git ls-files --others --exclude-standard -- ':/'`, que lista cada archivo de todo el repositorio, desde cualquier carpeta, y no solo su carpeta; léelos enteros), además de los archivos que te indiquen.
 
 ## Qué compruebas
 

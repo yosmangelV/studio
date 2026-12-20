@@ -12,7 +12,7 @@ Antes de nada lee `CLAUDE.md`, `ARCHITECTURE_PRINCIPLES.md`, los ADR de `docs/de
 
 ## Modo 1: revisión de una tarea
 
-Revisa los cambios de la rama frente a `main` (`git diff main...HEAD`, los cambios preparados con `git diff --cached` y los no preparados con `git diff`, por separado, y los archivos nuevos sin seguimiento de `git ls-files --others --exclude-standard`, leyendo cada uno entero). Comprueba:
+Revisa los cambios de la rama frente a `main` (`git diff main...HEAD`, los cambios preparados con `git diff --cached` y los no preparados con `git diff`, por separado, y los archivos nuevos sin seguimiento de `git ls-files --others --exclude-standard -- ':/'`, que cubre todo el repositorio desde cualquier carpeta, leyendo cada uno entero). Comprueba:
 
 1. **Secretos**: ninguna clave, token, contraseña ni URL con credenciales en código, tests, logs, fixtures ni workflows. Los `.env` solo como `.env.example`.
 2. **Entrada**: toda entrada externa se valida y se tipa en el servidor (cuerpo, query, cabeceras, archivos subidos: tipo, tamaño y nombre).
