@@ -38,7 +38,7 @@ Lanza `security-auditor` en modo revisión de tarea. Si dice `RIESGO BLOQUEANTE`
 
 ## 7. Certificación
 
-Lanza `code-reviewer` con los informes del a11y-auditor y del security-auditor. Si dice `CAMBIOS NECESARIOS`, reparte los hallazgos entre los responsables, vuelve a pasar por el tester, por el a11y-auditor si cambió la interfaz y por el security-auditor si la corrección cambió cualquier cosa dentro de su alcance (código de front o de servidor, HTML, dependencias, configuración o workflows; solo se libra un cambio de texto en el SPEC o en tests), y revisa otra vez. Como mucho 3 vueltas; si no se certifica, para y pregunta al usuario.
+Lanza `code-reviewer` con los informes del a11y-auditor y del security-auditor. Si dice `CAMBIOS NECESARIOS`, reparte los hallazgos entre los responsables, vuelve a pasar por el tester, por el a11y-auditor si cambió la interfaz y por el security-auditor si la corrección cambió cualquier cosa dentro de su alcance (código de front o de servidor, HTML, dependencias, configuración, workflows, y también tests, fixtures y mocks). Solo se libra un cambio de texto en el SPEC, o en comentarios y descripciones de tests que no toquen credenciales, fixtures, mocks ni autenticación, y revisa otra vez. Como mucho 3 vueltas; si no se certifica, para y pregunta al usuario.
 
 ## 8. PR
 

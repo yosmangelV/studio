@@ -25,6 +25,6 @@ Tú (la sesión principal) eres quien orquesta: los subagentes no hablan entre s
    - Decisiones de producto y técnicas tomadas.
    - Preguntas abiertas que tiene que responder.
    - La lista de tareas `T-xx` con su responsable y su tamaño.
-   - Cómo aprobar: cambiar `## Estado` a `Aprobado para desarrollo` (o pedírtelo) y luego usar `/construir $ARGUMENTS T-xx`.
+   - Cómo aprobar: `/construir` exige un árbol limpio y comprueba la aprobación sobre `main`, así que el SPEC aprobado tiene que estar fusionado en `main` antes. Pasos: cambiar `## Estado` a `Aprobado para desarrollo` (o pedírtelo), hacer commit del SPEC en una rama `docs/$ARGUMENTS-spec`, abrir el PR como borrador, revisarlo y fusionarlo, y después usar `/construir $ARGUMENTS T-xx`.
 
 No escribas código ni crees ramas en este comando. No uses nunca la raya larga (em dash).
