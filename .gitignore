@@ -7,7 +7,7 @@
 /bazel-out
 
 # Node
-/node_modules
+node_modules/
 npm-debug.log
 yarn-error.log
 
@@ -66,3 +66,8 @@ noop-out/
 
 # Claude Code per-checkout settings (local paths, extra directories)
 .claude/settings.local.json
+
+# barber-preview: MediaPipe runtime and models (fetched by scripts/fetch-mediapipe.mjs)
+/projects/barber-preview/public/mediapipe/
+# barber-preview: real test photos are third-party personal data, never committed
+/projects/barber-preview/test-photos/

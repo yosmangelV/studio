@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PreCorte · banco de pruebas (T-04)</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 1.5rem; }
+      header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+      .note { font-size: 0.9rem; opacity: 0.8; max-width: 60ch; }
+      table { border-collapse: collapse; }
+      th, td { padding: 0.5rem; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+      th { text-align: left; font-weight: 600; }
+      canvas { display: block; width: 220px; height: auto; border-radius: 6px; }
+      .meta { font-size: 0.8rem; max-width: 160px; }
+      .bad { color: #c62828; }
+      .rate { display: flex; gap: 0.25rem; margin-top: 0.25rem; }
+      .rate button { min-height: 44px; min-width: 44px; padding: 0 0.6rem; }
+      .rate button[aria-pressed='true'] { outline: 3px solid currentColor; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>PreCorte · banco de pruebas</h1>
+      <label>Fotos <input id="photos" type="file" accept="image/*" multiple disabled /></label>
+      <button id="copy" type="button" disabled>Copiar resultados</button>
+      <span id="status" role="status">Cargando modelos…</span>
+    </header>
+    <p class="note">
+      Todo se procesa en este navegador: las fotos no salen del equipo. Guárdalas en
+      <code>projects/barber-preview/test-photos/</code> (ignorada por git) y bórralas al cerrar la etapa A.
+      Los cortes son maquetas provisionales para probar el encaje, no el diseño final.
+    </p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Original</th><th>Máscaras</th><th>Rapado</th><th>Taper fade</th><th>Buzz cut</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
