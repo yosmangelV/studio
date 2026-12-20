@@ -18,7 +18,7 @@ Tú (la sesión principal) eres quien orquesta: los subagentes no hablan entre s
    - Lanza `tech-lead` en modo viabilidad.
    - Si tiene objeciones, pásaselas al `product-manager` para que las responda y actualice el SPEC. Si quedan desacuerdos tras 2 rondas, se apuntan como preguntas abiertas para el humano.
 
-4. **Plan técnico.** Lanza `tech-lead` en modo plan para que escriba Arquitectura, Modelo de dominio, Tareas y Riesgos técnicos.
+4. **Plan técnico.** Lanza `tech-lead` en modo plan para que escriba Arquitectura, Modelo de dominio, Tareas y Riesgos técnicos. Si quedaron desacuerdos o preguntas abiertas, pídele un plan condicionado: las tareas que dependen de una pregunta quedan marcadas como bloqueadas por ella y el resto se planifica normalmente. En la Puerta 1 el humano decide esas preguntas.
 
 5. **Puerta 1.** En `## Estado` del SPEC escribe: `Pendiente de aprobación (Puerta 1)` y la fecha. Después para y presenta al usuario:
    - Rondas que hubo y cómo terminó cada debate.

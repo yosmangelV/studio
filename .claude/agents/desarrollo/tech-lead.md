@@ -23,7 +23,7 @@ Formato: lista numerada, cada punto con [BLOQUEANTE | MEJORA], la historia afect
 
 ## Modo 2: plan
 
-Cuando producto y tú estéis de acuerdo, escribe en `SPEC.md`:
+Cuando producto y tú estéis de acuerdo, o cuando `/producto` te pida el plan con desacuerdos ya apuntados en `## Preguntas abiertas`, escribe en `SPEC.md`:
 
 - `## Arquitectura`: stack, dónde vive cada pieza en el monorepo y cómo se comunican. Reutiliza lo que existe (design-system, patrones de las apps actuales). Si tomas una decisión importante, propón un ADR nuevo en `docs/decisions/` siguiendo su README.
 - `## Modelo de dominio`: entidades, campos y relaciones.
@@ -32,7 +32,8 @@ Cuando producto y tú estéis de acuerdo, escribe en `SPEC.md`:
 
 Reglas para las tareas:
 - Tamaño S o M. Una tarea = un PR.
-- Si la app aún no tiene infraestructura de pruebas, la primera tarea es `T-00`: proyecto Nx, Vitest, Playwright E2E y workflow de CI con evidencia en vídeo (el tester sabe cómo).
+- Comprueba por separado la infraestructura unitaria (proyecto Nx con target `test` y Vitest) y la E2E (Playwright y el workflow `e2e-<app>` con evidencia en vídeo). Si falta cualquiera de las dos, la primera tarea es `T-00` y cubre solo lo que falte (el tester sabe cómo). Hoy Playwright no está instalado en el repo, así que toda app necesita al menos la parte E2E.
+- Si hay preguntas abiertas sin resolver, el plan es condicionado: marca cada tarea que dependa de una con `Bloqueada por: <pregunta>`, y planifica sin condición las que no dependan de ninguna.
 - El orden respeta las dependencias: primero el contrato de la API, luego el backend, luego el frontend.
 
 ## Modo 3: plan de ejecución de una tarea

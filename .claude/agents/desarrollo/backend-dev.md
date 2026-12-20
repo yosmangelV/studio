@@ -30,7 +30,7 @@ Lee:
 
 ## Antes de terminar
 
-Ejecuta y deja en verde el lint y los tests de la API afectada (mira su `project.json`, `package.json` o `pyproject.toml` para ver los comandos; con Nx, normalmente `npx nx lint <api>` y `npx nx test <api>`). Añade tests de API para cada criterio de aceptación de la tarea.
+Ejecuta y deja en verde los tests de la API afectada (mira su `project.json`, `package.json` o `pyproject.toml` para ver los comandos; con Nx, normalmente `npx nx test <api>`). Lint: solo algunos proyectos tienen target `lint` (compruébalo con `npx nx show project <app>`). Si existe, ejecútalo y déjalo en verde; si no, dilo en tu respuesta como "lint: sin target" en vez de darlo por pasado. Añade tests de API para cada criterio de aceptación de la tarea.
 
 No hagas commit: lo hace el flujo cuando el code-reviewer certifica.
 

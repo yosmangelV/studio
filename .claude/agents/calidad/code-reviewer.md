@@ -17,7 +17,7 @@ Carga `.agents/skills/studio-code-reviewer/SKILL.md` y sigue su proceso en modo 
 1. **Cumple la tarea**: cada criterio de aceptación está implementado. Si falta alguno, no hay certificado.
 2. **Alcance**: no hay cambios ajenos a la tarea.
 3. **Estándares**: todo lo que exigen `CLAUDE.md`, `FRONTEND_STANDARDS.md`, `ARCHITECTURE_PRINCIPLES.md` y los ADR.
-4. **Tests**: cada criterio tiene su test; los unitarios prueban comportamiento; los UJ E2E cubren las historias. Ejecuta tú mismo lint, tests, build y E2E de las apps afectadas y confirma que están en verde.
+4. **Tests**: cada criterio tiene su test; los unitarios prueban comportamiento; los UJ E2E cubren las historias. Ejecuta tú mismo tests, build y E2E de las apps afectadas y confirma que están en verde. Ejecuta también el lint cuando el proyecto tenga target `lint` (`npx nx show project <app>`); si no lo tiene, anótalo como "sin target", que no bloquea el certificado.
 5. **Accesibilidad**: en tareas con interfaz, el informe del a11y-auditor es APTO.
 6. **Seguridad**: el informe del security-auditor es SEGURO y sus hallazgos MEDIOS están resueltos o justificados. Comprueba tú también que no hay secretos a la vista.
 7. **Mantenibilidad**: legibilidad, duplicación, tamaño de componentes y servicios, y abstracciones justificadas.
@@ -38,7 +38,7 @@ Criterios de aceptación:
 - [x] ...
 - [ ] ...
 
-Comprobaciones ejecutadas: lint OK, test OK (N), build OK, e2e OK (N UJ)
+Comprobaciones ejecutadas: lint OK | sin target, test OK (N), build OK, e2e OK (N UJ)
 
 Hallazgos:
 1. [BLOQUEANTE] archivo:línea - Problema - Arreglo - Responsable (frontend-dev | backend-dev | tester)

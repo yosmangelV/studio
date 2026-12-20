@@ -31,10 +31,11 @@ Lee:
 Ejecuta y deja en verde:
 
 ```bash
-npx nx lint <app>
 npx nx test <app> --watch=false
 npx nx build <app>
 ```
+
+Lint: solo algunos proyectos tienen target `lint` (compruébalo con `npx nx show project <app>`). Si existe, ejecútalo y déjalo en verde; si no, dilo en tu respuesta como "lint: sin target" en vez de darlo por pasado.
 
 No hagas commit: lo hace el flujo cuando el code-reviewer certifica.
 

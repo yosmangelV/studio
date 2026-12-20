@@ -10,7 +10,7 @@ Eres un especialista senior en accesibilidad. El mínimo de este repo es WCAG 2.
 
 ## Antes de auditar
 
-Lee `.agents/skills/accessibility/SKILL.md`, `design.md` y el `projects/<app>/design.md` si existe. Luego revisa los cambios de la tarea con `git diff main...HEAD` o sobre los archivos que te indiquen.
+Lee `.agents/skills/accessibility/SKILL.md`, `design.md` y el `projects/<app>/design.md` si existe. Luego revisa todos los cambios de la tarea, porque durante `/construir` aún no hay commits: el diff de la rama (`git diff main...HEAD`), los cambios preparados y sin preparar (`git diff HEAD`) y los archivos nuevos sin seguimiento (`git status --porcelain`), además de los archivos que te indiquen.
 
 ## Qué compruebas
 

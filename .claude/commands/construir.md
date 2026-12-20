@@ -6,14 +6,15 @@ Tú (la sesión principal) orquestas siguiendo el plan del `tech-lead`. Los suba
 
 ## 0. Comprobaciones previas (si alguna falla, para y avisa)
 
-- `projects/<slug>/SPEC.md` existe y su `## Estado` dice `Aprobado para desarrollo`. Si no, la Puerta 1 no está pasada.
-- La tarea `T-xx` existe en `## Tareas` y sus dependencias están hechas.
 - `git status` está limpio. Si hay cambios sin commit, pregunta al usuario qué hacer con ellos.
 - `gh auth status` funciona (hace falta para el PR).
+- Cambia a `main` y actualízalo (`git switch main && git pull --ff-only`). Las dos comprobaciones siguientes se hacen sobre ese `main`, no sobre la rama en la que estabas, para que una tarea marcada como hecha en un PR sin fusionar no cuente como dependencia cumplida.
+- `projects/<slug>/SPEC.md` existe y su `## Estado` dice `Aprobado para desarrollo`. Si no, la Puerta 1 no está pasada.
+- La tarea `T-xx` existe en `## Tareas`, no está marcada como `Bloqueada por` una pregunta abierta y sus dependencias están hechas.
 
 ## 1. Rama
 
-Actualiza `main` y crea `feat/<slug>-<t-xx>-<descripcion-corta>` (en minúsculas y en inglés).
+Desde ese `main` actualizado, crea `feat/<slug>-<t-xx>-<descripcion-corta>` (en minúsculas y en inglés).
 
 ## 2. Plan
 
@@ -37,7 +38,7 @@ Lanza `security-auditor` en modo revisión de tarea. Si dice `RIESGO BLOQUEANTE`
 
 ## 7. Certificación
 
-Lanza `code-reviewer` con los informes del a11y-auditor y del security-auditor. Si dice `CAMBIOS NECESARIOS`, reparte los hallazgos entre los responsables, vuelve a pasar por el tester, por el a11y-auditor si cambió la interfaz y por el security-auditor si cambió código de servidor, autenticación o datos, y revisa otra vez. Como mucho 3 vueltas; si no se certifica, para y pregunta al usuario.
+Lanza `code-reviewer` con los informes del a11y-auditor y del security-auditor. Si dice `CAMBIOS NECESARIOS`, reparte los hallazgos entre los responsables, vuelve a pasar por el tester, por el a11y-auditor si cambió la interfaz y por el security-auditor si la corrección cambió cualquier cosa dentro de su alcance (código de front o de servidor, HTML, dependencias, configuración o workflows; solo se libra un cambio de texto en el SPEC o en tests), y revisa otra vez. Como mucho 3 vueltas; si no se certifica, para y pregunta al usuario.
 
 ## 8. PR
 
@@ -45,7 +46,7 @@ Con el veredicto `CERTIFICADO`:
 
 1. En el SPEC, marca `T-xx` como hecha (sin tocar nada más).
 2. Haz commits con Conventional Commits y en inglés (por ejemplo `feat(barber-preview): add photo upload step (T-03)`).
-3. Haz push de la rama y crea el PR con `gh pr create`. Cuerpo del PR, en español:
+3. Haz push de la rama y crea el PR como borrador con `gh pr create --draft` (sale de borrador el propietario). Cuerpo del PR, en español:
    - Tarea `T-xx` e historias `H-xx` que cubre.
    - Criterios de aceptación marcados.
    - Tests añadidos y resultado de la batería completa.
