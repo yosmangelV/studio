@@ -28,6 +28,8 @@ const copyButton = element<HTMLButtonElement>('copy');
 const status = element<HTMLElement>('status');
 const rows = element<HTMLTableSectionElement>('rows');
 const results: RowResult[] = [];
+// One number per attempted photo, across batches, shared by failures, rows and the copied table.
+let attempts = 0;
 
 const overlays = new Map(CUTS.map((cut) => [cut, placeholderOverlay(cut)] as const));
 
@@ -46,12 +48,13 @@ async function processFiles(vision: Analyzer, files: File[]): Promise<void> {
   const failed: number[] = [];
   for (const [position, file] of files.entries()) {
     status.textContent = `Procesando ${position + 1} de ${files.length}…`;
+    const index = ++attempts;
     try {
-      await processOne(vision, file);
+      await processOne(vision, file, index);
     } catch (error: unknown) {
       // One unreadable photo must not stop the batch. File names are not shown (personal data).
-      failed.push(position + 1);
-      console.error(`Photo ${position + 1} failed`, error);
+      failed.push(index);
+      console.error(`Photo ${index} failed`, error);
     }
     // Let the page paint between photos.
     await new Promise((resolve) => setTimeout(resolve));
@@ -61,7 +64,7 @@ async function processFiles(vision: Analyzer, files: File[]): Promise<void> {
   copyButton.disabled = results.length === 0;
 }
 
-async function processOne(vision: Analyzer, file: File): Promise<void> {
+async function processOne(vision: Analyzer, file: File, index: number): Promise<void> {
   const { image, canvas } = await loadPhoto(file);
   const analysis = vision.analyze(canvas);
   const landmarks = analysis.faces[0] ?? null;
@@ -74,7 +77,7 @@ async function processOne(vision: Analyzer, file: File): Promise<void> {
   });
 
   const result: RowResult = {
-    index: results.length + 1,
+    index,
     check: check.kind,
     faceMs: analysis.faceMs,
     segmentMs: analysis.segmentMs,
