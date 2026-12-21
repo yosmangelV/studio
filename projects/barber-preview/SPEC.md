@@ -91,11 +91,11 @@ interface FaceAnalysis { landmarks: Point[]; hairMask: Float32Array; width: numb
 
 **Invariante de la cara:** los píxeles de piel de la cara **de la línea de las cejas hacia abajo**, a más de `featherRadius` píxeles del pelo, quedan idénticos a la copia reducida del paso 1, bit a bit. La franja de `featherRadius` junto al pelo queda fuera de la garantía. La zona protegida la calcula `protectedFaceMask` en `domain/try-on.ts`. Ningún paso del pipeline, tampoco el PNG del corte, puede escribirlos. Por encima de las cejas el corte sí puede tapar la frente (flequillos como el French crop). Se comprueba en tests.
 
-Mientras el proyecto no esté en `angular.json` (T-06), los tests del dominio se ejecutan con `npx vitest run --root projects/barber-preview/src/app/domain`.
+El dominio, el script de descarga y el banco llegan con el PR #75; hasta que esté en `main`, estos comandos no existen. Mientras el proyecto no esté en `angular.json` (T-06), los tests del dominio se ejecutan con `npx vitest run --root projects/barber-preview/src/app/domain`.
 
 ### Banco de pruebas (T-04)
 
-Página de Vite desechable en `bench/`, no la app Angular: vive hasta la puerta T-05.
+Página de Vite desechable en `bench/`, no la app Angular: vive hasta la puerta T-05. Disponible cuando el PR #75 esté en `main`.
 
 1. `node projects/barber-preview/scripts/fetch-mediapipe.mjs` copia el WASM y descarga los modelos a `public/mediapipe/` (ignorado por git).
 2. `npx vite --config projects/barber-preview/bench/vite.config.mts` y abrir `http://127.0.0.1:5199`.
@@ -116,21 +116,23 @@ T-01 a T-03 en verde antes de T-04.
 | T-02 | Geometría: `fitSimilarity(from, to)`, `estimateHeadEllipse(landmarks)`, `checkSelfie` | Con puntos sintéticos rotados y escalados, recupera la transformación con error menor de 1 px |
 | T-03 | Operaciones de imagen sobre `ImageData`: tono de piel, relleno, difuminado, composición | Pasa el invariante de la cara con imágenes sintéticas; ningún píxel fuera de la máscara cambia |
 | T-04 | Banco de pruebas local: ruta de desarrollo que procesa una carpeta de fotos con 2 cortes (taper fade y buzz cut) y muestra una cuadrícula antes y después | Corre en local sin red; las fotos de prueba están en una carpeta ignorada por git |
-| T-05 | **Puerta:** el barbero valora 10 a 15 fotos reales de distinto largo de pelo | Resultado anotado en este archivo. Umbral para seguir: P-01, acordado antes de enseñarle nada |
+| T-05 | **Puerta:** el barbero valora 10 a 15 fotos reales de distinto largo de pelo. Bloqueada por: P-01 | Resultado anotado en este archivo. Umbral para seguir: P-01, acordado antes de enseñarle nada |
 
 ### Etapa B: piloto (nivel 2)
 
+Toda la etapa depende de la revisión legal (P-04) además de la puerta T-05.
+
 | Id | Tarea | Criterio de aceptación |
 |---|---|---|
-| T-06 | Scaffold: proyecto `barber-preview` en `angular.json`, `design.md`, `contrast.config.json`, WASM y modelos en `public/` | `ng build barber-preview` pasa; `npm run test:contrast` incluye el producto; ninguna petición sale a otro dominio |
-| T-07 | Ruta `/:barbershop` con `BarbershopSource` estático | Slug conocido abre el catálogo en menos de 5 s por 4G; slug desconocido muestra la página de no encontrado |
-| T-08 | Catálogo de 10 cortes y ficha "a quién le queda bien" | Los 10 cortes con imagen y ficha; los no revisados muestran "Pendiente de revisar por el barbero" |
-| T-09 | Selfie y control de calidad | Cada fallo de `checkSelfie` muestra un mensaje distinto y accionable ("acércate", "mira de frente") |
-| T-10 | Pantalla de prueba: corte aplicado, cambio de corte, comparar con el original | Cambiar de corte no vuelve a llamar a MediaPipe; menos de 500 ms en un móvil de gama media |
-| T-11 | Pantalla "Enséñaselo a tu barbero" y guardar o compartir con marca de agua | El corte elegido se ve a pantalla completa con su nombre. Compartir abre la hoja del móvil sin destinatario prefijado; sin Web Share con archivos, se descarga la imagen |
-| T-12 | Privacidad: aviso breve antes de la cámara; sin persistencia | Test que verifica que no se escribe en `localStorage`/IndexedDB ni hay peticiones con la imagen; al salir de la pantalla se liberan los bitmaps |
-| T-13 | Script que genera el QR de la barbería (SVG y PNG para imprimir) | El QR abierto con la cámara del móvil lleva a `/:barbershop` |
-| T-14 | Prueba en móviles reales: un Android de gama baja y un iPhone | Tiempos anotados aquí: carga de modelos, primera prueba, cambio de corte |
+| T-06 | Scaffold: proyecto `barber-preview` en `angular.json`, `design.md`, `contrast.config.json`, WASM y modelos en `public/`. Bloqueada por: P-04 | `ng build barber-preview` pasa; `npm run test:contrast` incluye el producto; ninguna petición sale a otro dominio |
+| T-07 | Ruta `/:barbershop` con `BarbershopSource` estático. Bloqueada por: P-04 | Slug conocido abre el catálogo en menos de 5 s por 4G; slug desconocido muestra la página de no encontrado |
+| T-08 | Catálogo de 10 cortes y ficha "a quién le queda bien". Bloqueada por: P-04, P-03 | Los 10 cortes con imagen y ficha; los no revisados muestran "Pendiente de revisar por el barbero" |
+| T-09 | Selfie y control de calidad. Bloqueada por: P-04 | Cada fallo de `checkSelfie` muestra un mensaje distinto y accionable ("acércate", "mira de frente") |
+| T-10 | Pantalla de prueba: corte aplicado, cambio de corte, comparar con el original. Bloqueada por: P-04 | Cambiar de corte no vuelve a llamar a MediaPipe; menos de 500 ms en un móvil de gama media |
+| T-11 | Pantalla "Enséñaselo a tu barbero" y guardar o compartir con marca de agua. Bloqueada por: P-04 | El corte elegido se ve a pantalla completa con su nombre. Compartir abre la hoja del móvil sin destinatario prefijado; sin Web Share con archivos, se descarga la imagen |
+| T-12 | Privacidad: aviso breve antes de la cámara; sin persistencia. Bloqueada por: P-04 | Test que verifica que no se escribe en `localStorage`/IndexedDB ni hay peticiones con la imagen; al salir de la pantalla se liberan los bitmaps |
+| T-13 | Script que genera el QR de la barbería (SVG y PNG para imprimir). Bloqueada por: P-04 | El QR abierto con la cámara del móvil lleva a `/:barbershop` |
+| T-14 | Prueba en móviles reales: un Android de gama baja y un iPhone. Bloqueada por: P-04 | Tiempos anotados aquí: carga de modelos, primera prueba, cambio de corte |
 
 ## Casos de prueba
 
