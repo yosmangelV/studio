@@ -101,6 +101,8 @@ Una variante aparece como máximo una vez por pedido. Si el alumno pide 2 de la 
 ### Cambio en `payments`
 Lo que ya anticipaba `payments.md`: `order_id uuid null references orders(id)`, con índice único parcial (`where order_id is not null`), para que un pedido no tenga dos pagos.
 
+`DELETE /payments/{payment_id}` cambia: si el pago tiene `order_id`, responde **409** con `detail` "Este pago es de un pedido: anula el pedido". Los pagos sin pedido se borran como hoy. Así nunca queda un pedido `paid` sin pago ni un pago de material suelto.
+
 ---
 
 ## Endpoints
@@ -131,9 +133,9 @@ Todos los routers declaran su guard a nivel de router. Las respuestas son schema
 | GET | `/orders/{id}` | Detalle con el alumno, las líneas y el pago enlazado |
 | POST | `/orders/{id}/pay` | `{ payment_method, amount? }`. Crea el registro en `payments` (`type: material`, `order_id`, `amount` = total del pedido si no se indica otro, `notes` = "Pedido N: …" con sus líneas) y pasa el pedido a `paid`, todo en una transacción |
 | POST | `/orders/{id}/reject` | `{ reason }`. Solo si `requested` |
-| POST | `/orders/{id}/cancel` | Solo si `paid` y ninguna línea está `ordered` o `delivered`. Borra el pago enlazado, igual que anular un pago en `payments.md` |
+| POST | `/orders/{id}/cancel` | Solo si `paid` y ninguna línea está `ordered` o `delivered`. Borra el pago enlazado en la misma transacción (RPC): limpia `payment_id`, borra el pago y pasa el pedido a `cancelled`. Es la única forma de borrar un pago de pedido |
 | GET | `/orders/purchase-list` | Líneas `pending` de pedidos `paid`, agrupadas por variante: producto, variante, cantidad total y, por cada línea, `item_id`, el número de pedido, el alumno y la cantidad |
-| POST | `/orders/purchase-list/mark-ordered` | `{ item_ids: [...] }`. Marca esas líneas como `ordered`, todas o ninguna: si alguna ya no está `pending`, 409 con sus ids. Recibe ids de línea, no de variante: un pedido pagado entre ver la lista y pulsar el botón no se marca sin haberlo visto |
+| POST | `/orders/purchase-list/mark-ordered` | `{ item_ids: [...] }`. Marca esas líneas como `ordered`, todas o ninguna: si alguna ya no está `pending`, 409 con sus ids. Recibe ids de línea, no de variante: un pedido pagado entre ver la lista y pulsar el botón no se marca sin haberlo visto. El admin marca las líneas al hacer la compra: si otro admin ya las marcó, el 409 se lo dice antes de comprarlas dos veces |
 | POST | `/orders/items/mark-delivered` | `{ item_ids: [...] }`. Desde `pending` u `ordered`. Lo usa tanto "entregar todo el pedido" como entregar una sola línea |
 
 Las operaciones de varios pasos (`pay`, `cancel` con pago, las de listas de líneas) se hacen en **funciones de Postgres llamadas por RPC**, como `replace_gym_schedule` en `gym-profile.md`. Así todo se aplica o nada se aplica, porque el cliente de Supabase no tiene transacciones.
@@ -155,7 +157,7 @@ Cada cambio que el alumno debe conocer genera un evento: pagado, rechazado (con 
 
 **Admin, móvil y web:**
 - **Pedidos:** pestañas *Por cobrar* (`requested`), *Por pedir* (pagados con líneas `pending`), *En camino* (con líneas `ordered`) y *Entregados*. En el detalle: marcar pagado (método e importe) y rechazar con motivo mientras esté `requested`; anular mientras esté `paid` y todas sus líneas sigan `pending`; entregar.
-- **Lista de compra:** agrupada por producto y variante, con casillas y "Marcar como pedido".
+- **Lista de compra:** agrupada por producto y variante, con casillas y "Marcar como pedido", que se pulsa al hacer la compra. Si alguna línea ya la marcó otro admin, se avisa y se recarga la lista.
 
 **Admin, solo web:**
 - **Catálogo:** crear y editar productos y variantes, y activarlos o desactivarlos.
@@ -179,6 +181,7 @@ Cada cambio que el alumno debe conocer genera un evento: pagado, rechazado (con 
 - `pay` crea exactamente un pago `material` con el `order_id` y el importe correctos.
 - El precio y el nombre se congelan al pedir: editar la variante después no cambia el pedido.
 - `purchase-list` solo incluye líneas `pending` de pedidos `paid`, y `mark-ordered` con algún id que ya no está `pending` devuelve 409 con esos ids y no marca ninguno.
+- `DELETE /payments/{id}` de un pago con `order_id` devuelve 409 y no borra nada. Anular como admin un pedido pagado borra su pago y lo deja `cancelled`, todo o nada.
 - Los routers nuevos pasan `tests/test_router_guards.py`.
 
 ---
@@ -190,4 +193,6 @@ Cada cambio que el alumno debe conocer genera un evento: pagado, rechazado (con 
 - Pago online de cualquier tipo.
 - Proveedores como entidad: la lista de compra no dice a quién se compra.
 - Que el alumno edite un pedido ya enviado (puede anularlo y hacer otro).
+- Corregir o devolver un pedido con líneas ya pedidas o entregadas.
+- Un estado de "compra en curso" en las líneas. Con uno o dos admins comprando, basta con marcar las líneas al comprar y con el 409 de `mark-ordered`.
 - Notificaciones push (spec propia).
