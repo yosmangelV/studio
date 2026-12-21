@@ -123,7 +123,7 @@ Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la pr
 | K | Inicios en 0:00 y 4:00, y para cada `k` de 1 a 11 en `10k:01` y `10k+4:01`; ticks en 120:10 y 120:40 | `evaluateCriterion` da `not-met` en los dos ticks, pero `firstMetBetween(t0 + 119:40, t0 + 120:10)` devuelve `t0 + 120:00` y el aviso salta en el tick de 120:10 |
 | L | Una contracción aislada en `t0 - 30 min` y luego como B (2 cada 10 min desde `t0`), `now = t0 + 119 min` | `not-met`: la contracción aislada no forma parte de la serie |
 | M | Inicios cada 5 min en los minutos 0, 5, ..., 120; `now = t0 + 120:01` | `met` con `since = t0 + 120 min`, aunque en `now` el inicio 0 ya no esté en el bloque más antiguo |
-| N | Criterio 2/10/10, inicios en los minutos 10, 15, 20, 25 y 31; intervalo de `t0 + 30:45` a `t0 + 31:15` | `not-met` en 31:00 (la contracción de 31:00 aún no cuenta); `firstMetBetween` devuelve 31:00.001, no 31:15 |
+| N | Criterio 2/10/10, inicios en `t0 + 0, 5, 10, 15 y 21 min`; intervalo de `t0 + 20:45` a `t0 + 21:15` | `not-met` en `t0 + 21:00` (la contracción de ese instante aún no cuenta); `firstMetBetween` devuelve `t0 + 21:00.001`, no `t0 + 21:15` |
 
 ## Contenido (T-09)
 
