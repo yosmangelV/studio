@@ -27,7 +27,7 @@
 
 `POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": [...] }`. Cambia lo que hacen con él cuando el alumno **no** tiene cuenta:
 
-1. Llamar a `supabase.auth.admin.invite_user_by_email(email, redirect_to=AUTH_REDIRECT_URL)`. Supabase crea el usuario sin contraseña y envía el email de invitación.
+1. Llamar a `supabase.auth.admin.invite_user_by_email(email, {"redirect_to": AUTH_REDIRECT_URL})`. Supabase crea el usuario sin contraseña y envía el email de invitación.
 2. Poner `app_metadata.permissions` con `update_user_by_id`. Los permisos nunca van en `user_metadata`, que el propio usuario puede modificar.
 3. Guardar `auth_user_id` en el alumno.
 4. Si el paso 1 falla, no se crea ni se modifica el alumno. Si falla el 2 o el 3, se borra el usuario recién invitado (el rollback manual que ya existe) y se devuelve el error.

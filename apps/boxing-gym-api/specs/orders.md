@@ -42,7 +42,7 @@ Línea (solo si el pedido está paid):   pending ──► ordered ──► del
                                           └──────────────────► delivered   (material que ya había en el gimnasio)
 ```
 
-- **Lo que ve el alumno** se deriva así: `requested` → "Solicitado", `paid` con alguna línea `pending` → "Pagado", todas las líneas `ordered` o `delivered` con alguna `ordered` → "Pedido al proveedor", todas `delivered` → "Entregado".
+- **Lo que ve el alumno** se deriva así: `requested` → "Solicitado", `paid` con alguna línea `pending` → "Pagado", todas las líneas `ordered` o `delivered` con alguna `ordered` → "Pedido al proveedor", todas `delivered` → "Entregado", `rejected` → "Rechazado" (con el motivo) y `cancelled` → "Anulado". Los estados `rejected` y `cancelled` mandan sobre las líneas: aunque conserven líneas `pending`, nunca se muestran como "Pagado" ni entran en la lista de compra.
 - Las transiciones que no aparecen en el diagrama devuelven **409**.
 
 ---
@@ -154,7 +154,7 @@ Cada cambio que el alumno debe conocer genera un evento: pagado, rechazado (con 
 - **Mis pedidos:** estado derivado, detalle con sus líneas, motivo de rechazo y "Anular" mientras esté solicitado.
 
 **Admin, móvil y web:**
-- **Pedidos:** pestañas *Por cobrar* (`requested`), *Por pedir* (pagados con líneas `pending`), *En camino* (con líneas `ordered`) y *Entregados*. En el detalle: marcar pagado (método e importe), rechazar con motivo, entregar.
+- **Pedidos:** pestañas *Por cobrar* (`requested`), *Por pedir* (pagados con líneas `pending`), *En camino* (con líneas `ordered`) y *Entregados*. En el detalle: marcar pagado (método e importe) y rechazar con motivo mientras esté `requested`; anular mientras esté `paid` y todas sus líneas sigan `pending`; entregar.
 - **Lista de compra:** agrupada por producto y variante, con casillas y "Marcar como pedido".
 
 **Admin, solo web:**

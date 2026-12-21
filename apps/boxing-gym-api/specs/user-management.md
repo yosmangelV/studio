@@ -1,7 +1,7 @@
 # Spec: Gestión de Usuarios del Sistema (User Management)
 
 **Fase:** 1.5 — Acceso al sistema  
-**Estado:** `superseded` por [`student-accounts.md`](student-accounts.md) ([ADR 0005](../../../docs/decisions/0005-boxing-gym-student-accounts.md)): las cuentas ya no se crean con contraseña, se invita al alumno por email  
+**Estado:** `superseded` por [`student-accounts.md`](student-accounts.md) ([ADR 0005](../../../docs/decisions/0005-boxing-gym-student-accounts.md)): cuando se implemente, las cuentas dejarán de crearse con contraseña y se invitará al alumno por email. Hasta entonces, `create_student` y `update_student` siguen creando el usuario con una contraseña aleatoria y no envían invitación  
 **Última actualización:** 2026-09-29
 
 ---
