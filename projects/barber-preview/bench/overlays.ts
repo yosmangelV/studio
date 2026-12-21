@@ -14,10 +14,13 @@ const RIGHT_X = 340;
 /** Front hairline peak; a quadratic through the temples with this control point peaks at y = 235. */
 const HAIRLINE_CONTROL_Y = 170;
 
+/** Anchors are normalized by `SIZE - 1`, the same scale `overlayAnchorPixels` uses to map them back to pixels. */
+const LAST = SIZE - 1;
+
 export const PLACEHOLDER_ANCHORS: HaircutAnchors = {
-  leftTemple: { x: LEFT_X / SIZE, y: TEMPLE_Y / SIZE },
-  rightTemple: { x: RIGHT_X / SIZE, y: TEMPLE_Y / SIZE },
-  hairlineTop: { x: 0.5, y: 235 / SIZE },
+  leftTemple: { x: LEFT_X / LAST, y: TEMPLE_Y / LAST },
+  rightTemple: { x: RIGHT_X / LAST, y: TEMPLE_Y / LAST },
+  hairlineTop: { x: (SIZE / 2) / LAST, y: 235 / LAST },
 };
 
 export function placeholderOverlay(cut: PlaceholderCut): RgbaImage {

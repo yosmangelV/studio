@@ -23,6 +23,9 @@ export type TryOnResult =
 /** Below this share of hair pixels the head counts as already shaved (case G). */
 const MIN_HAIR_SHARE = 0.001;
 
+/** Smallest skin-sampling disc, in pixels. */
+const MIN_SAMPLE_RADIUS = 4;
+
 /**
  * Full try-on: shave the head, then lay the haircut on it. The face from the
  * brows down (outside the hair's soft edge) comes out bit-identical.
@@ -68,7 +71,9 @@ export function protectedFaceMask(faceSkin: Mask, hair: Mask, landmarks: readonl
 
 function sampleForeheadThenCheek(image: RgbaImage, faceSkin: Mask, hair: Mask, lm: readonly Point[]) {
   const faceWidth = distance(lm[FACE_LANDMARK.faceLeft], lm[FACE_LANDMARK.faceRight]);
-  const radius = Math.max(2, faceWidth * 0.06);
+  // The disc must be able to hold `sampleSkinTone`'s 20 samples even on the
+  // smallest face `checkSelfie` accepts: radius 4 covers about 49 pixels.
+  const radius = Math.max(MIN_SAMPLE_RADIUS, faceWidth * 0.06);
   const brows = midpoint(lm[FACE_LANDMARK.browLeft], lm[FACE_LANDMARK.browRight]);
   const forehead = midpoint(brows, lm[FACE_LANDMARK.foreheadTop]);
   const cheek = midpoint(lm[FACE_LANDMARK.eyeOuterLeft], lm[FACE_LANDMARK.noseTip]);

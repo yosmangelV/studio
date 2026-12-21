@@ -91,6 +91,18 @@ describe('compositeOverlay', () => {
     expect(pixel(out, 3, 2)).toEqual(RED);
   });
 
+  it('a cut over a transparent selfie pixel stays visible (source-over alpha)', () => {
+    const base = { width: 2, height: 2, data: new Uint8ClampedArray(2 * 2 * 4) }; // fully transparent
+    const out = compositeOverlay(base, solidOverlay(2, RED), IDENTITY, null);
+    expect(Array.from(out.data.slice(0, 4))).toEqual([255, 0, 0, 255]);
+  });
+
+  it('a half-transparent cut over a transparent pixel keeps its colour and its alpha', () => {
+    const base = { width: 2, height: 2, data: new Uint8ClampedArray(2 * 2 * 4) };
+    const out = compositeOverlay(base, solidOverlay(2, RED, 128), IDENTITY, null);
+    expect(Array.from(out.data.slice(0, 4))).toEqual([255, 0, 0, 128]);
+  });
+
   it('a transparent overlay changes nothing', () => {
     const scene = syntheticScene();
     const out = compositeOverlay(scene.image, solidOverlay(20, RED, 0), IDENTITY, null);

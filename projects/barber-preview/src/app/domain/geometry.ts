@@ -74,20 +74,36 @@ export function estimateHeadEllipse(
 
   const angle = rollAngle(landmarks);
   const faceHeight = Math.hypot(chin.x - forehead.x, chin.y - forehead.y);
-  // "Up" along the face axis, perpendicular to the eye line.
-  const up = { x: Math.sin(angle), y: -Math.cos(angle) };
+  // Ellipse axes: "across" follows the eye line, "down" is perpendicular to it.
+  const across = { x: Math.cos(angle), y: Math.sin(angle) };
+  const down = { x: -Math.sin(angle), y: Math.cos(angle) };
   const skullTop = {
-    x: forehead.x + up.x * faceHeight * options.skullTopFactor,
-    y: forehead.y + up.y * faceHeight * options.skullTopFactor,
+    x: forehead.x - down.x * faceHeight * options.skullTopFactor,
+    y: forehead.y - down.y * faceHeight * options.skullTopFactor,
   };
 
-  return {
-    cx: (skullTop.x + chin.x) / 2,
-    cy: (skullTop.y + chin.y) / 2,
-    rx: (Math.hypot(right.x - left.x, right.y - left.y) / 2) * options.widthFactor,
-    ry: Math.hypot(chin.x - skullTop.x, chin.y - skullTop.y) / 2,
+  // Extents measured on the ellipse's own axes, so a chin that is not straight
+  // below the forehead (head turned or asymmetric face) does not skew the radii.
+  const onAcross = (p: Point) => p.x * across.x + p.y * across.y;
+  const onDown = (p: Point) => p.x * down.x + p.y * down.y;
+  const u0 = onAcross(left);
+  const u1 = onAcross(right);
+  const v0 = onDown(skullTop);
+  const v1 = onDown(chin);
+  const uc = (u0 + u1) / 2;
+  const vc = (v0 + v1) / 2;
+  const base: Ellipse = {
+    cx: uc * across.x + vc * down.x,
+    cy: uc * across.y + vc * down.y,
+    rx: (Math.abs(u1 - u0) / 2) * options.widthFactor,
+    ry: Math.abs(v1 - v0) / 2,
     angle,
   };
+
+  // Grow both radii just enough to contain every bounding point.
+  const worst = Math.max(...[skullTop, chin, left, right].map((p) => ellipseDistance(base, p)));
+  const scale = Math.max(1, worst);
+  return { ...base, rx: base.rx * scale, ry: base.ry * scale };
 }
 
 /** 0 at the centre, 1 on the edge, more than 1 outside. */

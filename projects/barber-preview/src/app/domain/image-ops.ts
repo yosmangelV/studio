@@ -126,10 +126,17 @@ export function compositeOverlay(
       const px = sampleBilinear(overlay, sx, sy);
       if (px === null || px.a <= 0) continue;
 
+      // Source-over with both alphas, so a cut over a transparent selfie pixel stays visible.
       const o = i * 4;
-      out.data[o] = base.data[o] * (1 - px.a) + px.r * px.a;
-      out.data[o + 1] = base.data[o + 1] * (1 - px.a) + px.g * px.a;
-      out.data[o + 2] = base.data[o + 2] * (1 - px.a) + px.b * px.a;
+      const baseA = base.data[o + 3] / 255;
+      const outA = px.a + baseA * (1 - px.a);
+      if (outA <= 0) continue;
+      const keep = (baseA * (1 - px.a)) / outA;
+      const add = px.a / outA;
+      out.data[o] = base.data[o] * keep + px.r * add;
+      out.data[o + 1] = base.data[o + 1] * keep + px.g * add;
+      out.data[o + 2] = base.data[o + 2] * keep + px.b * add;
+      out.data[o + 3] = outA * 255;
     }
   }
   return out;

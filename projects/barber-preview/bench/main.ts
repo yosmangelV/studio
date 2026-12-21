@@ -43,13 +43,21 @@ if (analyzer !== null) {
 }
 
 async function processFiles(vision: Analyzer, files: File[]): Promise<void> {
-  for (const file of files) {
-    status.textContent = `Procesando ${results.length + 1}…`;
-    await processOne(vision, file);
+  const failed: number[] = [];
+  for (const [position, file] of files.entries()) {
+    status.textContent = `Procesando ${position + 1} de ${files.length}…`;
+    try {
+      await processOne(vision, file);
+    } catch (error: unknown) {
+      // One unreadable photo must not stop the batch. File names are not shown (personal data).
+      failed.push(position + 1);
+      console.error(`Photo ${position + 1} failed`, error);
+    }
     // Let the page paint between photos.
     await new Promise((resolve) => setTimeout(resolve));
   }
-  status.textContent = `${results.length} fotos procesadas.`;
+  const failures = failed.length === 0 ? '' : ` No se pudieron leer: ${failed.join(', ')}.`;
+  status.textContent = `${results.length} fotos procesadas.${failures}`;
   copyButton.disabled = results.length === 0;
 }
 

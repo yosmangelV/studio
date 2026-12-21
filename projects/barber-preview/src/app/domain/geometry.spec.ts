@@ -95,6 +95,20 @@ describe('estimateHeadEllipse', () => {
     expect(e.cy - e.ry).toBeLessThan(lm[FACE_LANDMARK.foreheadTop].y);
   });
 
+  it('measures the radii on its own axes when the chin is not straight below the forehead', () => {
+    const lm = syntheticLandmarks(face);
+    lm[FACE_LANDMARK.foreheadTop] = { x: 500, y: 370 };
+    lm[FACE_LANDMARK.chin] = { x: 520, y: 630 };
+    lm[FACE_LANDMARK.faceLeft] = { x: 400, y: 500 };
+    lm[FACE_LANDMARK.faceRight] = { x: 600, y: 500 };
+    const e = estimateHeadEllipse(lm);
+    for (const key of ['foreheadTop', 'chin', 'faceLeft', 'faceRight'] as const) {
+      expect(ellipseDistance(e, lm[FACE_LANDMARK[key]])).toBeLessThanOrEqual(1.0001);
+    }
+    // The skull top, about 91 px above the forehead along the face axis.
+    expect(ellipseDistance(e, { x: 500, y: 279 })).toBeLessThanOrEqual(1);
+  });
+
   it('leaves the shoulders out', () => {
     const e = estimateHeadEllipse(syntheticLandmarks(face));
     expect(ellipseDistance(e, { x: 500 - 220, y: 500 + 200 })).toBeGreaterThan(1);
