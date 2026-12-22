@@ -5,26 +5,21 @@ Estado a 8 de noviembre de 2026. Documento de trabajo: se actualiza al cerrar ca
 ## Dónde estamos
 
 - **Prototipo:** fusionado en `main` (PR #31). Pasa sus pruebas de aceptación en CI, en headless y con ventana virtual.
-- **Nombre del proyecto:** `kaiju-prototype` (antes llevaba el nombre del nivel, en inglés), un nombre neutro hasta que haya nombre comercial. "Desvío" sigue siendo el nivel 3 del juego. Godot deriva la carpeta `user://` de `config/name`, así que desde el renombre los CSV de `SessionLog` se escriben en `app_userdata/Kaiju Prototype/logs` y no en `app_userdata/Diversion Prototype/logs` (en macOS, dentro de `~/Library/Application Support/Godot/`). Los CSV anteriores no se mueven solos: siguen en la carpeta antigua.
+- **Nombre del proyecto:** `kaiju-prototype` (antes llevaba el nombre del nivel, en inglés), un nombre neutro hasta que haya nombre comercial. Godot deriva la carpeta `user://` de `config/name`, así que desde el renombre los CSV de `SessionLog` se escriben en `app_userdata/Kaiju Prototype/logs` y no en `app_userdata/Diversion Prototype/logs` (en macOS, dentro de `~/Library/Application Support/Godot/`). Los CSV anteriores no se mueven solos: siguen en la carpeta antigua.
 - **Prueba informal en móvil:** se hizo con la versión web en un iPhone. Sirvió para descubrir dos problemas, pero la web queda descartada: a partir de aquí, solo compilación nativa.
 - **Destino:**
   - **iOS:** el iPhone del autor. Ahí se harán las pruebas de validación: se le pasa el móvil a cada persona.
   - **Android:** los móviles de los demás, para que jueguen por su cuenta.
 
-## Comentarios recibidos (no cuentan como validación)
+## Problemas vistos en la prueba informal (no cuentan como validación)
 
-Las dos personas jugaron en el móvil, **en vertical**, con la versión web.
-
-| Persona | Qué dijo | Lectura |
-|---|---|---|
-| Hermano | Le costó entender qué era y no descubrió cómo llevar al monstruo a la zona verde. | Es el fallo del criterio 1 de la especificación, pero no es concluyente: jugó con controles diminutos. |
-| Sobrino | Entendió todo, pero le pareció aburrido y no pudo ganar. Los controles eran muy pequeños e incómodos. | Confirma que falla el criterio 11 (control con el dedo). El "aburrido" no es fiable mientras no pueda apuntar. |
+En la prueba con la versión web en vertical, los controles eran demasiado pequeños para usarlos con el dedo (criterio 11) y no quedaba claro cómo llevar al monstruo a la zona verde (criterio 1). Ninguna de las dos cosas es concluyente mientras los controles no tengan el tamaño correcto.
 
 - **Por qué los controles salían tan pequeños:** el juego está pensado para 1280×720 y se reduce para caber en pantalla.
   - En horizontal, en un iPhone se ve a unos dos tercios de su tamaño, y el tirador del slider queda de unos 10 pt.
   - En vertical se ve a menos de un tercio, y el tirador queda de unos 5 pt.
   - Un dedo necesita unos 44 pt.
-- **Ninguno de los dos puede ser tester de validación:** ya conocen el juego. Sí pueden volver a probar los controles.
+- **Quienes ya lo probaron no pueden ser testers de validación:** ya conocen el juego. Sí pueden volver a probar los controles.
 
 ## Orden de trabajo
 
