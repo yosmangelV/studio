@@ -68,7 +68,11 @@ describe('computeStatistics', () => {
   });
 
   it('gives a null duration when the only contraction is in progress', () => {
-    const stats = computeStatistics(contractionsAt(T0, [0], 0, { lastInProgress: true }), WINDOW, at(1));
+    const stats = computeStatistics(
+      contractionsAt(T0, [0], 0, { lastInProgress: true }),
+      WINDOW,
+      at(1),
+    );
     expect(stats.meanDurationMs).toBeNull();
     expect(stats.countInWindow).toBe(1);
   });
@@ -140,7 +144,9 @@ describe('computeStatistics', () => {
 
   it('returns the same result for the same input', () => {
     const contractions = contractionsAt(T0, [0, 4 * MIN]);
-    expect(computeStatistics(contractions, WINDOW, at(6))).toEqual(computeStatistics(contractions, WINDOW, at(6)));
+    expect(computeStatistics(contractions, WINDOW, at(6))).toEqual(
+      computeStatistics(contractions, WINDOW, at(6)),
+    );
   });
 
   it('ignores contractions that start after now for lastIntervalMs', () => {
