@@ -1,0 +1,55 @@
+@use '../../design-system/src/styles/tokens' as *;
+@use './styles/tokens.baby-guide' as *;
+
+:root {
+  @include baby-guide-light;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include baby-guide-dark;
+  }
+}
+
+.dark {
+  @include baby-guide-dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--bg-font-body);
+  color: var(--color-text-primary);
+  background-color: var(--color-surface);
+  -webkit-font-smoothing: antialiased;
+  // Counting must not trigger a double-tap zoom or a text selection.
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+// Default keyboard focus ring for every interactive element. A component may restyle
+// it, but must not remove it. The token is checked at 3:1 on every surface.
+:focus-visible {
+  outline: 3px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

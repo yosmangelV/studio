@@ -1,0 +1,22 @@
+// Storybook only: wraps a story in the Baby Guide palette. Add the `theme-baby-guide`
+// class to the story root (see Baby Guide/Foundations). The app itself applies the
+// same mixins to :root in src/styles.scss.
+@use './tokens.baby-guide' as *;
+
+.theme-baby-guide {
+  @include baby-guide-light;
+  background: var(--bg-surface-app);
+  color: var(--color-text-primary);
+  font-family: var(--bg-font-body);
+}
+
+@media (prefers-color-scheme: dark) {
+  .theme-baby-guide {
+    @include baby-guide-dark;
+  }
+}
+
+.dark .theme-baby-guide,
+.theme-baby-guide.dark {
+  @include baby-guide-dark;
+}

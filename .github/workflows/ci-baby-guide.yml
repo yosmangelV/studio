@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'projects/baby-guide/**'
+      - 'projects/design-system/**'
+      - 'angular.json'
+      - '.storybook/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
@@ -38,6 +41,9 @@ jobs:
           filters: |
             relevant:
               - 'projects/baby-guide/**'
+              - 'projects/design-system/**'
+              - 'angular.json'
+              - '.storybook/**'
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'
@@ -61,11 +67,19 @@ jobs:
 
       - run: npm ci
 
-      - name: Type-check core
-        run: npx tsc -p projects/baby-guide/tsconfig.core.json
+      - name: Test
+        run: npx ng test baby-guide --watch=false
 
-      - name: Test core
-        run: npx vitest run --root projects/baby-guide/src/app/core
+      - name: Contrast (product tokens)
+        run: node projects/design-system/scripts/check-contrast.mjs projects/baby-guide/contrast.config.json
+
+      - name: Build
+        run: npx ng build baby-guide
+
+      - name: Check the PWA files exist
+        run: |
+          test -f dist/baby-guide/browser/ngsw.json
+          test -f dist/baby-guide/browser/manifest.webmanifest
 
   # Required status check. GitHub accepts a skipped required check as passing,
   # so `test` (skipped when nothing relevant changed, or when `changes` fails)

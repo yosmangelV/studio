@@ -41,7 +41,8 @@
             "tsConfig": "tsconfig.storybook.json",
             "styles": [
               "projects/design-system/src/styles/global.css",
-              "projects/design-system/src/styles/tokens.scss"
+              "projects/design-system/src/styles/tokens.scss",
+              "projects/baby-guide/src/styles/storybook.scss"
             ],
             "compodoc": false,
             "port": 6006
@@ -55,7 +56,8 @@
             "tsConfig": "tsconfig.storybook.json",
             "styles": [
               "projects/design-system/src/styles/global.css",
-              "projects/design-system/src/styles/tokens.scss"
+              "projects/design-system/src/styles/tokens.scss",
+              "projects/baby-guide/src/styles/storybook.scss"
             ],
             "compodoc": false,
             "outputDir": "dist/storybook",
@@ -289,6 +291,89 @@
         "locales": {
           "en": {
             "translation": "projects/boxing-gym/src/locale/messages.en.xlf"
+          }
+        }
+      }
+    },
+    "baby-guide": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "projects/baby-guide",
+      "sourceRoot": "projects/baby-guide/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/baby-guide/src/main.ts",
+            "tsConfig": "projects/baby-guide/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/baby-guide/public"
+              }
+            ],
+            "styles": [
+              "projects/design-system/src/styles/global.css",
+              "projects/baby-guide/src/styles.scss"
+            ],
+            "serviceWorker": "projects/baby-guide/ngsw-config.json"
+          },
+          "configurations": {
+            "production": {
+              "security": {
+                "autoCsp": true
+              },
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "serviceWorker": false
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "baby-guide:build:production"
+            },
+            "development": {
+              "buildTarget": "baby-guide:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4310
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/baby-guide/tsconfig.spec.json",
+            "setupFiles": [
+              "projects/baby-guide/src/test-setup.ts"
+            ]
           }
         }
       }
