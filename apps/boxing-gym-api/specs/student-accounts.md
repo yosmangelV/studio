@@ -17,7 +17,7 @@
 
 ## Contexto
 
-- Las cuentas viven en Supabase Auth. `students.auth_user_id` enlaza al alumno con su usuario, y los permisos están en `app_metadata.permissions` (`student`, `instructor`, `admin`). Una cuenta de alumno lleva solo `student` ([ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)): las de staff se gestionan aparte.
+- Las cuentas viven en Supabase Auth. `students.auth_user_id` enlaza al alumno con su usuario, y los permisos de staff están en `app_metadata.permissions` (`instructor`, `admin`). **Ser alumno no es un permiso**: es tener una fila de `students` enlazada y activa, que `get_current_student` comprueba en cada petición ([ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). La API nunca escribe permisos en una cuenta de alumno; las de staff se gestionan aparte.
 - Hoy `POST /students` y `PATCH /students/{id}` con `system_access` crean el usuario con una contraseña aleatoria que nadie recibe y `email_confirm: true`. Esas cuentas no se pueden usar. Esta spec cambia **cómo** se crea la cuenta, no **quién** la crea: sigue siendo solo el admin.
 - No hay registro abierto: ningún endpoint ni pantalla permite crearse una cuenta.
 
@@ -25,7 +25,7 @@
 
 ## Dar acceso: invitación
 
-`POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": [...] }`. Solo acepta `["student"]`: cualquier otra lista es **422**. Con el alumno inactivo, **409**, y también si la misma petición trae `is_active: false`: las dos cosas no se combinan, y la API responde antes de enviar ningún email o tocar datos. Cambia lo que hacen con él cuando el alumno **no** tiene cuenta:
+`POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": ["student"] }`, que ahora solo significa "dar acceso": cualquier otra lista es **422**. Con el alumno inactivo, **409**, y también si la misma petición trae `is_active: false`: la API responde antes de enviar ningún email o tocar datos. Cuando el alumno **no** tiene cuenta:
 
 1. Calcular el **email efectivo** de la petición: en `PATCH`, el nuevo si viene en el body y, si no, el guardado.
 2. Buscar si ya hay un usuario de Supabase con ese email, con la función `find_auth_user_by_email(email)` (ver *Migración*).
@@ -33,31 +33,31 @@
    - Enlazado a **otro** alumno: **409** "Ese email ya tiene una cuenta" y nada cambia.
    - Sin enlazar, o enlazado a este alumno (un alta anterior que se cortó): se reutiliza. Si no tiene `email_confirmed_at`, se le reenvía la invitación; si lo tiene, se le envía el email de recuperación.
    - No existe: `supabase.auth.admin.invite_user_by_email(email, {"redirect_to": AUTH_REDIRECT_URL})`. Supabase crea el usuario sin contraseña y envía la invitación.
-3. Enlazar con una escritura condicional, junto con el resto de cambios de la petición: `update students set auth_user_id = :uid, ... where id = :id and auth_user_id is null and is_active and email = :email_previo`, donde `:email_previo` es el email que la petición leyó al empezar. Si no actualiza ninguna fila, otra petición cambió, desactivó o borró el alumno a la vez: **409** y **no** se ponen permisos.
-4. Poner `app_metadata.permissions` con `update_user_by_id`, solo si el paso 3 actualizó la fila. Los permisos nunca van en `user_metadata`, que el propio usuario puede modificar.
-5. **Nunca se borra el usuario** para deshacer el alta: puede ser uno anterior. Si el paso 2 falla, no se crea ni se modifica el alumno. Un usuario sin alumno enlazado o sin permisos no tiene acceso a nada (`get_current_student` y los guards de staff lo rechazan), aunque haya recibido el email.
+3. Enlazar con una escritura condicional, junto con el resto de cambios de la petición: `update students set auth_user_id = :uid, ... where id = :id and auth_user_id is null and is_active and email = :email_previo`, donde `:email_previo` es el email que la petición leyó al empezar. Si no actualiza ninguna fila, otra petición cambió, desactivó o borró el alumno a la vez: **409**.
 
-**Completar un alta interrumpida.** Si falla el paso 4, el alumno queda enlazado sin permisos y la API devuelve el error. Se completa con un `PATCH /students/{id}` con `system_access`, que con el alumno ya enlazado solo pone los permisos. Repetir un `POST /students` no sirve: el alumno ya existe y responde 409. "Reenviar acceso" solo envía emails y nunca escribe permisos.
+El alta termina aquí: **no hay paso de permisos**. Enlazar es la última escritura y es atómica, así que no queda ninguna escritura en Supabase que pueda llegar tarde y saltarse una baja o una reactivación. **Nunca se borra el usuario** para deshacer el alta: puede ser uno anterior. Si el paso 2 falla, no se crea ni se modifica el alumno. Si falla el 3, el usuario existe sin enlazar y no tiene acceso a nada (`get_current_student` y los guards de staff lo rechazan); repetir la petición lo reutiliza. Repetir un `POST /students` que ya creó la fila responde 409: el alta se completa con un `PATCH` con `system_access`.
 
-Si el alumno **ya** tiene cuenta, `system_access` solo actualiza los permisos, como hoy. Un `PATCH` que cambia el `email` de un alumno con cuenta responde **409**: cambiar el email también en Supabase queda fuera de alcance, y así ningún enlace sale a una dirección que ya no es la suya.
+Si el alumno **ya** tiene cuenta, `system_access` no hace nada (204 de la operación, sin cambios en Supabase).
 
-### Desactivar a un alumno con cuenta
+**Cambiar el email.** Un `PATCH` que cambia el `email` guarda el cambio con `where id = :id and auth_user_id is null`: si el alumno ya tiene cuenta, o la acaba de enlazar otra petición, no actualiza ninguna fila y responde **409**. El 409 se decide al escribir, no al leer, así que la ficha y Supabase nunca quedan con emails distintos. Cambiar el email también en Supabase queda fuera de alcance.
 
-`PATCH /students/{id}` con `is_active: false`. `get_current_student` ya rechaza al alumno inactivo; además se cierra la cuenta para que no renueve la sesión:
+### Desactivar y reactivar a un alumno con cuenta
 
-1. Vacía `app_metadata.permissions` y bloquea el usuario (`update_user_by_id(uid, {"app_metadata": {"permissions": []}, "ban_duration": "876000h"})`). Supabase no renueva la sesión de un usuario bloqueado.
+`PATCH /students/{id}` con `is_active: false`. `get_current_student` ya rechaza al alumno inactivo en cada petición; además se bloquea la cuenta para que no renueve la sesión:
+
+1. Bloquea el usuario (`update_user_by_id(uid, {"ban_duration": "876000h"})`). Supabase no renueva la sesión de un usuario bloqueado.
 2. Guarda `is_active = false` con `where id = :id and auth_user_id is not distinct from :uid_leido`. Si no actualiza ninguna fila, un alta enlazó el alumno a la vez: **409** y el admin repite la desactivación.
 3. Si el paso 1 falla, el alumno no se desactiva y se devuelve el error. Si falla el 2, el usuario queda bloqueado con el alumno aún activo: repetir la desactivación es seguro y la completa, y el panel lo muestra como activo hasta entonces.
 
 Un alumno sin cuenta se desactiva igual, con la misma escritura condicional (`auth_user_id is null`), así que un alta y una desactivación simultáneas nunca terminan las dos.
 
-El token que ya tenga emitido sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto). Reactivar (`is_active: true`) quita el bloqueo y **vuelve a vaciar** los permisos en la misma llamada (`update_user_by_id(uid, {"app_metadata": {"permissions": []}, "ban_duration": "none"})`), así que un permiso que un alta o un `system_access` escribiera tarde, después de la baja, no sobrevive. Los permisos se vuelven a dar con `system_access`. Si se reactiva antes de que caduque un token emitido antes de la baja, ese token vuelve a servir para el área del alumno hasta que caduca (como mucho, la duración del JWT). Es un riesgo aceptado: lo provoca el propio admin al reactivar, y solo da acceso de alumno a sus propios datos.
+Reactivar (`is_active: true`) quita el bloqueo (`ban_duration: "none"`) y devuelve el acceso: como ser alumno es tener la fila activa, no hay permisos que volver a dar. El token que el alumno tuviera antes de la baja sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto), pero mientras la fila esté inactiva `get_current_student` lo rechaza.
 
 ### Borrar un alumno con cuenta
 
-`DELETE /students/{id}` de un alumno con `auth_user_id` responde **409** "Desactívalo en vez de borrarlo": borrar la fila quitaría el enlace pero no el acceso. Un alumno sin cuenta se borra como hoy, con `where auth_user_id is null`, para que no se cruce con un alta en curso.
+`DELETE /students/{id}` de un alumno con `auth_user_id` responde **409** "Desactívalo en vez de borrarlo": borrar la fila quitaría el enlace pero dejaría el usuario sin bloquear. Un alumno sin cuenta se borra como hoy, con `where auth_user_id is null`, para que no se cruce con un alta en curso.
 
-Desaparece la generación de contraseñas en `app/students/service.py`.
+Desaparece la generación de contraseñas y la escritura de permisos en `app/students/service.py`.
 
 ### `POST /students/{id}/invitation`
 Reenvía el acceso ("Reenviar acceso" en el panel). Solo admin. Supabase no indica si el usuario ya eligió contraseña, porque abrir el enlace de invitación ya confirma el email. Por eso este endpoint no lo necesita saber:
@@ -65,7 +65,7 @@ Reenvía el acceso ("Reenviar acceso" en el panel). Solo admin. Supabase no indi
 - Usuario sin `email_confirmed_at`: reenvía la invitación (`invite_user_by_email`, como en el alta).
 - Usuario con `email_confirmed_at`: envía el email de recuperación de contraseña, que lleva a la misma `/auth/set-password`.
 
-No toca los permisos: si faltan, se ponen con `system_access`. Con el alumno inactivo responde 409.
+Nunca escribe en la cuenta, solo envía emails. Con el alumno inactivo responde 409.
 
 | Código | Motivo |
 |---|---|
@@ -76,7 +76,7 @@ No toca los permisos: si faltan, se ponen con `system_access`. Con el alumno ina
 
 ### Campo nuevo en la respuesta de alumno
 
-`access_status`: `none` (sin cuenta) | `invited` (sin `email_confirmed_at`: no ha abierto el enlace) | `active` (con `email_confirmed_at`: ha abierto el enlace, aunque puede que no haya elegido contraseña). Se calcula a partir del usuario de Supabase, como ya se hace con `permissions`. El panel muestra "Reenviar acceso" en `invited` y `active`.
+`access_status`: `none` (sin cuenta) | `invited` (sin `email_confirmed_at`: no ha abierto el enlace) | `active` (con `email_confirmed_at`: ha abierto el enlace, aunque puede que no haya elegido contraseña). Se calcula a partir del usuario de Supabase. El panel muestra "Reenviar acceso" en `invited` y `active`.
 
 ---
 
@@ -93,8 +93,8 @@ No toca los permisos: si faltan, se ponen con `system_access`. Con el alumno ina
 
 Dependencia nueva `get_current_student` en `app/auth.py`, para todos los endpoints "míos" (pedidos, clases):
 
-1. Exige el permiso `student` en el JWT.
-2. Rechaza con **403** cualquier token que lleve `admin`, antes de buscar al alumno. Las cuentas de alumno ya no pueden llevar `admin` ([ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)), pero las creadas antes sí, y `require_student` también admite `admin`. Por eso esta dependencia lo comprueba igual y no reutiliza `require_student` tal cual.
+1. Exige un JWT válido. **No** mira el permiso `student`: ser alumno es tener la fila enlazada y activa.
+2. Rechaza con **403** cualquier token que lleve `instructor` o `admin`, antes de buscar al alumno: una cuenta de staff nunca se resuelve a un alumno ([ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). No reutiliza `require_student`, que también admite `admin`.
 3. Busca el alumno por `auth_user_id = sub`.
 4. Sin alumno enlazado → **403**. Alumno con `is_active = false` → **403** con `detail` "Cuenta inactiva", para que la app muestre un mensaje claro.
 5. Devuelve el alumno. Los endpoints usan **su** `id`: nunca aceptan `student_id` en la URL, el body ni la query.
@@ -105,9 +105,9 @@ Un token de admin nunca se resuelve a un alumno, aunque su usuario esté enlazad
 
 ## Área del alumno (frontend)
 
-- `studentGuard`: exige el permiso `student`. Hoy `staffGuard` manda a los alumnos a la landing; pasa a mandarlos a su área.
-- Tras el login, se redirige por rol: staff al panel y alumnos a su área.
-- El área del alumno es la base de las pantallas de pedidos y clases. Esta spec solo crea el contenedor: la navegación y un inicio con su nombre.
+- `studentGuard`: sesión iniciada sin permisos de staff. La identidad real la decide la API: `GET /me`, con `get_current_student`, devuelve el nombre del alumno, y un 403 lleva a una pantalla que explica que la cuenta no tiene acceso (o "Cuenta inactiva"). Hoy `staffGuard` manda a los alumnos a la landing; pasa a mandarlos a su área.
+- Tras el login, se redirige por rol: con `instructor` o `admin` al panel, y el resto al área del alumno.
+- El área del alumno es la base de las pantallas de pedidos y clases. Esta spec solo crea el contenedor: la navegación, `GET /me` y un inicio con su nombre.
 
 ---
 
@@ -126,17 +126,18 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 
 ## Pruebas
 
-- Dar acceso invita al email efectivo (también cuando el mismo `PATCH` cambia el email), enlaza `auth_user_id` y pone los permisos en `app_metadata`.
+- Dar acceso invita al email efectivo (también cuando el mismo `PATCH` cambia el email) y enlaza `auth_user_id`. Nunca escribe `app_metadata`.
 - Un usuario que ya existe sin enlazar, o enlazado a este alumno, se reutiliza: invitación si no ha confirmado el email, recuperación si lo ha confirmado. Nunca se crea un segundo usuario ni se borra ninguno.
 - `system_access` con algo distinto de `["student"]`: 422. Con el alumno inactivo, o junto con `is_active: false` en la misma petición: 409, sin enviar emails ni cambiar nada.
-- Un usuario con `instructor` o `admin`: 409 sin enviar ningún email. Un usuario enlazado a otro alumno: 409 y nada cambia. Cambiar el email de un alumno con cuenta: 409.
-- La escritura condicional del enlace: si otra petición cambió, desactivó o borró el alumno a la vez, 409 y no se ponen permisos.
+- Un usuario con `instructor` o `admin`: 409 sin enviar ningún email. Un usuario enlazado a otro alumno: 409 y nada cambia.
+- La escritura condicional del enlace: si otra petición cambió, desactivó o borró el alumno a la vez, 409.
+- Cambiar el email de un alumno con cuenta: 409, también si la cuenta se enlazó entre la lectura y la escritura.
 - Un alta y una desactivación simultáneas: solo una termina.
 - Borrar un alumno con cuenta: 409. Sin cuenta: se borra.
-- Un fallo al poner los permisos deja al alumno enlazado y no borra el usuario; un `PATCH` con `system_access` lo completa.
-- Desactivar a un alumno con cuenta vacía sus permisos y bloquea el usuario; si Supabase falla, el alumno sigue activo; si falla el guardado, repetir la desactivación la completa. Reactivarlo quita el bloqueo y vacía los permisos, también si un alta tardía los escribió después de la baja.
+- Desactivar bloquea el usuario; si Supabase falla, el alumno sigue activo; si falla el guardado, repetir la desactivación la completa. Reactivar quita el bloqueo y el alumno vuelve a entrar sin más pasos.
 - Reenviar: invitación si el email no está confirmado, recuperación si lo está; 409 sin cuenta y 403 si no es admin.
-- `get_current_student`: 403 sin permiso `student`, con permiso `admin` (aunque también tenga `student` y un alumno enlazado), sin alumno enlazado o con el alumno inactivo.
+- `get_current_student`: acepta un token sin permisos con alumno enlazado y activo; 403 con `instructor` o `admin` (aunque haya alumno enlazado), sin alumno enlazado o con el alumno inactivo. Un token emitido antes de una baja se rechaza mientras la fila siga inactiva.
+- `GET /me` devuelve solo el alumno del token.
 - `tests/test_router_guards.py` sigue pasando: el router nuevo declara su guard.
 
 ---
@@ -144,9 +145,10 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 ## Migración y comprobación previa
 
 - **Migración** (siguiente número libre): función `find_auth_user_by_email(email text)`, `security definer`, que lee `auth.users` y devuelve `id` y `email_confirmed_at`, con `grant execute ... to service_role` y nada más. El cliente de Supabase no permite buscar usuarios por email.
-- **Orden de despliegue:** primero la API con las reglas de esta spec (`system_access` solo `["student"]`); después, en otro paso, la recuperación en el frontend y la configuración de email de Supabase. Mientras la recuperación esté activa, la API no puede volver a una versión anterior a esta spec: si hay que revertir, se desactiva antes la recuperación (plantillas y redirect de Supabase).
+- **Orden de despliegue:** primero la API con las reglas de esta spec; después, en otro paso, la recuperación en el frontend y la configuración de email de Supabase.
+- **Sin vuelta atrás de la API:** una vez desplegada, la API no se revierte a una versión anterior a esta spec. La versión anterior deja dar `instructor` o `admin` desde la ficha de un alumno que ya tiene contraseña, y desactivar la recuperación no lo evita. Un fallo se corrige con un despliegue nuevo hacia delante. Si una reversión fuera inevitable, antes se bloquean (`ban_duration`) todas las cuentas enlazadas a alumnos.
 - **Comprobación de solo lectura**, que se repite **justo antes de activar la recuperación**, no solo antes de desplegar la API, para cubrir las cuentas creadas entre medias: listar los alumnos enlazados cuyo `students.email` no coincide con el email de su usuario en `auth.users`. Antes se podía cambiar uno sin el otro, y la recuperación de contraseña iría al buzón antiguo. Esos casos se corrigen a mano antes de activar la recuperación.
-- En la misma comprobación: listar los alumnos enlazados cuyo usuario tiene `instructor` o `admin` (cuentas mixtas de antes del [ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). El propietario decide a mano, por cada una, si se queda como staff (se desenlaza del alumno) o como alumno (se le quitan los permisos de staff).
+- En la misma comprobación: listar los alumnos enlazados cuyo usuario tiene `instructor` o `admin` (cuentas mixtas de antes del [ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). El propietario decide a mano, por cada una, si se queda como staff (se desenlaza del alumno) o como alumno (se le quitan los permisos de staff). Los permisos `student` que tengan las cuentas antiguas se pueden dejar: la API ya no los lee.
 - Y listar **todas** las cuentas con `instructor` o `admin`, enlazadas o no: un alumno borrado antes de esta spec pudo dejar una cuenta de staff sin ficha, que la recuperación de contraseña haría utilizable. El propietario confirma que cada una es de alguien del staff y bloquea a mano las que no.
 
 ---
@@ -154,7 +156,6 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 ## Fuera de alcance
 
 - Quitar el acceso borrando el usuario. Se hace con `is_active = false`, que bloquea el usuario.
-- Invalidar al momento un token ya emitido: dura hasta que caduca.
 - Login con Google o Apple, y enlaces mágicos sin contraseña.
 - Que el alumno cambie su email.
 - Instructores con área propia, y crear o gestionar cuentas de staff (instructor, admin): spec propia.

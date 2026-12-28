@@ -1,4 +1,4 @@
-# 0006: Boxing Gym, student accounts carry only the student permission
+# 0006: Boxing Gym, being a student is a linked row, not a permission
 
 - **Status:** accepted
 - **Recorded:** 2026-12-28
@@ -16,22 +16,25 @@ Each review of [`student-accounts.md`](../../apps/boxing-gym-api/specs/student-a
 
 ## Decision
 
-**A student account carries `student` and nothing else.**
+**Being a student is having a linked, active `students` row. It is not a permission, and the API never writes permissions to a student account.**
 
-1. `system_access.permissions` on `POST /students` and `PATCH /students/{id}` accepts exactly `["student"]`; any other list is a 422.
-2. Giving access never reuses a Supabase user that has `instructor` or `admin`: the API answers 409 before sending any email.
-3. Staff accounts (instructor, admin) are managed outside the student endpoints. Until a staff spec exists, they are created by hand, as the existing ones were.
-4. The student dependency still rejects tokens carrying `admin` (0005, point 3) as defence in depth.
+1. `system_access` on `POST /students` and `PATCH /students/{id}` only means "give access" and accepts exactly `["student"]`; any other list is a 422. Giving access invites and links; it writes nothing to `app_metadata`.
+2. The student dependency ignores the `student` permission. It resolves the student from `sub` and checks the row on every request (linked, active), and rejects any token carrying `instructor` or `admin`: a staff account never resolves to a student.
+3. Giving access never reuses a Supabase user that has `instructor` or `admin`: the API answers 409 before sending any email.
+4. Staff accounts (instructor, admin) are managed outside the student endpoints. Until a staff spec exists, they are created by hand, as the existing ones were.
 
 ## Alternatives
 
 **Keep mixed accounts and close each case.** Every fix added a condition to invitation, deactivation and deletion, and the next review found a new interleaving. A failure in any of them hands out staff access.
 
+**Keep a `student` permission in `app_metadata`.** Writing it is a second step after linking, in another system with no transaction, so a late write can outlive a deactivation and a reactivation. The row check already decides access, so the permission adds nothing but that race.
+
 **Split the permissions per route instead of per account.** It still needs the student row to be checked on every staff route, which the staff guards do not do today.
 
 ## Consequences
 
-- **Worst case of a failed or racing operation is student access**, which `get_current_student` checks against the student row (linked, active) on every request.
+- **Worst case of a failed or racing operation is student access**, which `get_current_student` checks against the student row (linked, active) on every request. Linking is the last write of an invitation and is atomic, so there is no late write to race with.
+- **The frontend cannot tell a student from a token alone.** A session without staff permissions goes to the student area, which calls `GET /me`; a 403 shows that the account has no access.
 - **An instructor who wants to train as a student needs a second account** with a different email. Accepted: it is rare and keeps the two areas apart.
 - **Existing mixed accounts must be found before deploying**: the read-only pre-deploy check in `student-accounts.md` lists linked students whose user has `instructor` or `admin`, and the owner resolves them by hand.
 - [`specs/user-management.md`](../../apps/boxing-gym-api/specs/user-management.md), already superseded, no longer describes how staff accounts are created.
