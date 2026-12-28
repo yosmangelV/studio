@@ -1,0 +1,128 @@
+name: E2E - Baby Guide
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/baby-guide/**'
+      - 'projects/design-system/**'
+      - 'angular.json'
+      - '.storybook/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/e2e-baby-guide.yml'
+  pull_request:
+    branches: [main]
+
+# A new push to a PR cancels the run it supersedes. Every other run (pushes to
+# main, manual runs) is grouped by its own commit, so it never waits or gets
+# cancelled: GitHub drops a pending run when a third one joins its group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            relevant:
+              - 'projects/baby-guide/**'
+              - 'projects/design-system/**'
+              - 'angular.json'
+              - '.storybook/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - '.github/workflows/e2e-baby-guide.yml'
+
+  test:
+    name: Baby Guide E2E (run)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium and its system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E
+        run: npm run e2e:baby-guide
+
+      - name: Upload videos and report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baby-guide-e2e-evidence
+          path: |
+            test-results/baby-guide
+            playwright-report/baby-guide
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Required status check. GitHub accepts a skipped required check as passing,
+  # so `test` (skipped when nothing relevant changed, or when `changes` fails)
+  # cannot be the required check itself. This job always runs and keeps the
+  # name branch protection requires: renaming it blocks merges.
+  gate:
+    name: Baby Guide E2E
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Require the tests to pass or to be unneeded
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::The changes filter did not succeed (result: $CHANGES)."
+            exit 1
+          fi
+          if [ "$RELEVANT" = "true" ] && [ "$TEST" = "success" ]; then
+            exit 0
+          fi
+          if [ "$RELEVANT" = "false" ] && [ "$TEST" = "skipped" ]; then
+            echo "No relevant changes; E2E not needed."
+            exit 0
+          fi
+          echo "::error::Unexpected state (relevant: $RELEVANT, test: $TEST)."
+          exit 1
