@@ -49,9 +49,10 @@ Flujo: `/:barbershop` carga la configuración y muestra el catálogo sin esperar
 type HaircutId = 'modern-mullet' | 'taper-fade' | 'mullet' | 'mohawk' | 'classic'
   | 'mid-fade' | 'high-fade' | 'low-fade' | 'french-crop' | 'buzz-cut';
 
-interface Point { x: number; y: number } // normalizado 0..1 sobre la imagen
+interface Point { x: number; y: number } // en píxeles, salvo los campos que dicen normalizado
+// El adaptador de MediaPipe convierte sus landmarks (0..1) a píxeles antes de llamar al dominio.
 
-interface HaircutAnchors { leftTemple: Point; rightTemple: Point; hairlineTop: Point }
+interface HaircutAnchors { leftTemple: Point; rightTemple: Point; hairlineTop: Point } // normalizado 0..1 sobre el PNG
 
 interface Haircut {
   id: HaircutId;
@@ -75,7 +76,7 @@ type SelfieCheck =
   | { kind: 'no-face' } | { kind: 'many-faces' }
   | { kind: 'not-frontal' } | { kind: 'too-small' } | { kind: 'too-dark' };
 
-interface FaceAnalysis { landmarks: Point[]; hairMask: Float32Array; width: number; height: number }
+interface FaceAnalysis { faces: Point[][]; hairMask: Float32Array; width: number; height: number } // una lista de landmarks (en píxeles) por cara detectada
 // faceSkinMask = contorno de la cara (FACE_OVAL) menos pelo: faceSkinFromLandmarks()
 ```
 
@@ -120,7 +121,7 @@ T-01 a T-03 en verde antes de T-04.
 
 ### Etapa B: piloto (nivel 2)
 
-Toda la etapa depende de la revisión legal (P-04) además de la puerta T-05.
+Toda la etapa depende de P-04 además de la puerta T-05.
 
 | Id | Tarea | Criterio de aceptación |
 |---|---|---|
@@ -171,18 +172,21 @@ Vídeo en tiempo real, vistas realistas con IA generativa, detección automátic
 
 ## Preguntas abiertas
 
-- P-01: umbral de la puerta T-05. Bloquea T-05.
-- P-02: diseño de los PNG de los cortes.
-- P-03: texto de las fichas. Bloquea el contenido de T-08.
-- P-04: revisión legal previa al piloto. Bloquea la etapa B.
-- P-05: métricas del piloto sin backend.
-- Dominio y alojamiento estático del piloto.
+Las preguntas están en el repo privado; aquí solo lo que bloquean.
+
+- P-01: bloquea T-05.
+- P-02: los PNG de los cortes (T-08).
+- P-03: bloquea el contenido de T-08.
+- P-04: bloquea la etapa B.
+- P-05: afecta a la etapa B; no bloquea ninguna tarea técnica.
+- Dominio y alojamiento estático del piloto: lo decide el `devops-advisor` antes de la etapa B.
 
 ## Estado
 
 - [x] One-pager (Fase 2)
 - [x] Spec técnica (Fase 3)
-- [x] T-01 a T-03: dominio y tests (67 tests con imágenes sintéticas), en `main` desde el PR #75. Umbrales e índices de landmarks son valores de partida para ajustar en T-04
+- [ ] T-01: `validateBarbershop` está en `main`, pero aún lanza una excepción si al JSON le falta un campo (`name`, `catalog`...). Se marca cuando acepte una entrada sin tipar y devuelva errores tipados también en ese caso
+- [x] T-02 y T-03: geometría, operaciones de imagen y tests (67 tests con imágenes sintéticas en total), en `main` desde el PR #75. Umbrales e índices de landmarks son valores de partida para ajustar en T-04
 - [ ] T-04: banco de pruebas construido (PR #75); falta pasarlo con las fotos de prueba
 - [ ] T-05: puerta con el barbero
 - [ ] T-06 a T-13: piloto

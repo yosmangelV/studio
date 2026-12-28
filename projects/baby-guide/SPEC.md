@@ -28,13 +28,19 @@ Dónde va cada componente:
 
 ```
 projects/baby-guide/src/app/
-├── domain/        ← TypeScript puro, sin Angular. Tipos, reducer, estadísticas, criterio
-├── data/          ← SessionStore (interfaz + adaptador), contenido de guía y alarmas
-├── features/
-│   ├── counter/   ← smart: pantalla del contador (facade con signals)
-│   ├── guide/     ← dumb: guía "Cuándo ir al hospital"
-│   └── settings/  ← smart: criterio, teléfono, semanas de gestación
-└── shared/        ← dumb, con story: display del contador, progreso del criterio, tarjeta "es momento de ir"
+├── core/                      ← SessionStore (interfaz + adaptador), keep-awake, contenido estático
+│   └── domain/                ← TypeScript puro, sin Angular. Tipos, reducer, estadísticas, criterio
+├── layout/                    ← shell de la app
+├── features/                  ← lazy, cada una con su `<feature>.routes.ts`
+│   ├── counter/               ← pantalla del contador
+│   │   ├── data-access/       ← facade con signals (usa core/domain y SessionStore)
+│   │   └── ui/                ← dumb: display del contador, progreso del criterio
+│   ├── guide/                 ← guía "Cuándo ir al hospital"
+│   │   └── ui/
+│   └── settings/              ← criterio, teléfono, semanas de gestación
+│       ├── data-access/
+│       └── ui/
+└── shared/                    ← dumb, con story, usado por varias features: tarjeta "es momento de ir"
 ```
 
 Flujo: la UI llama a la facade; la facade aplica el reducer del dominio, guarda en `SessionStore` y expone `computed()` con estadísticas y estado del criterio. Un tick cada 30 s recalcula el criterio aunque no haya contracciones nuevas.
@@ -80,7 +86,7 @@ Evaluado en el instante `now`:
    El criterio está `met` en `now` si existe un instante `t <= now` con `entrada(t)` y `bloquesCumplen` se mantiene en todo `[t, now]`; `since` es el primer `t` así de esa racha. Es decir, la duración de la serie solo se exige para entrar, y luego basta con que la ventana siga cumpliendo. Sin esto, al moverse la rejilla con `now` el inicio de una serie regular puede salir del bloque más antiguo y el estado alternaría (caso M). Se calcula sin estado: como `bloquesCumplen` solo cambia en los instantes de la regla 6, basta recorrer hacia atrás desde `now` esos instantes mientras `bloquesCumplen` siga siendo cierto, buscando alguno con `entrada`.
 4. `blocksMet` es el número de bloques consecutivos más recientes que cumplen (para mostrar progreso: "8 de 12 bloques").
 5. `evaluateCriterion` es pura y no conoce la sesión. El registro del aviso lo hace `recordAlert(session, status)` del reducer de sesión (T-02): si `status` es `met` y `alertShownAt` es `null`, guarda `status.since`; en cualquier otro caso devuelve la sesión sin cambios. Si después deja de cumplirse, el estado vuelve a `not-met`, pero el aviso ya mostrado queda registrado. `recordAlert` significa "el aviso ya se mostró", así que la facade solo lo llama **después** de mostrar la tarjeta y vibrar, tanto en el tick como en las evaluaciones que provoca una acción del usuario (registrar, deshacer o borrar una contracción). Después persiste la sesión.
-6. **Entre ticks:** `met` puede durar menos que el intervalo del tick (30 s), por ejemplo cuando se cumple justo en el límite de un bloque y el instante siguiente un bloque pierde una contracción. Los cambios solo pueden ocurrir alrededor de los límites `b = start + k * windowMin` de cada contracción (`k` entero, `k >= 0`; dentro de un intervalo de un tick hay como mucho uno por contracción). Como los bloques son semiabiertos, una contracción entra en un bloque o sale de él justo **después** de `b` (en `b + 1` ms, la precisión de `EpochMs`), mientras que la condición de duración de `entrada` se cumple ya **en** `b`. Por eso los instantes candidatos son `b` y `b + 1` para cada límite. `firstMetBetween(contractions, criterion, from, to)` evalúa la regla en cada candidato dentro de `(from, to]` y en `to`, y devuelve el primero que da `met`, o `null`. La búsqueda hacia atrás de la regla 3 usa los mismos candidatos, así que `since` es el primer milisegundo real de cumplimiento (caso N). En cada tick la facade lo llama con el intervalo desde el tick anterior y, si devuelve un instante y `alertShownAt` es `null`, muestra el aviso y después lo pasa a `recordAlert`, aunque en `now` ya no se cumpla. Si `alertShownAt` ya tiene valor, no vuelve a mostrar la tarjeta ni a vibrar.
+6. **Entre ticks:** `met` puede durar menos que el intervalo del tick (30 s), por ejemplo cuando se cumple justo en el límite de un bloque y el instante siguiente un bloque pierde una contracción. Los cambios solo pueden ocurrir alrededor de los límites `b = start + k * windowMin` de cada contracción (`k` entero, `k >= 0`; dentro de un intervalo de un tick hay como mucho uno por contracción). Como los bloques son semiabiertos, una contracción entra en un bloque o sale de él justo **después** de `b` (en `b + 1` ms, la precisión de `EpochMs`), mientras que la condición de duración de `entrada` se cumple ya **en** `b`. Por eso los instantes candidatos son `b` y `b + 1` para cada límite. `firstMetBetween(contractions, criterion, from, to)` evalúa la regla en `from + 1` ms, en cada candidato dentro de `(from, to]` y en `to`, y devuelve el primero que da `met`, o `null`. `from + 1` cubre el caso en que el criterio ya se cumple al empezar el intervalo y no hay ningún límite dentro. La búsqueda hacia atrás de la regla 3 usa los mismos candidatos, así que `since` es el primer milisegundo real de cumplimiento (caso N). En cada tick la facade lo llama con el intervalo desde el tick anterior y, si devuelve un instante y `alertShownAt` es `null`, muestra el aviso, evalúa el criterio en ese instante (`evaluateCriterion(contractions, criterion, instante)`, que da `met` con su `since`) y pasa ese estado a `recordAlert`, aunque en `now` ya no se cumpla. Así `recordAlert` siempre recibe un `CriterionStatus` y guarda `since`, como dice la regla 5. Si `alertShownAt` ya tiene valor, no vuelve a mostrar la tarjeta ni a vibrar.
 
 Hipótesis (P-02): "sostenido" significa sin ningún bloque por debajo del mínimo (sin tolerancia). Si se confirma otra cosa, solo cambia `evaluateCriterion`.
 
@@ -106,7 +112,7 @@ Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar
 
 ## Casos de prueba del criterio (T-04)
 
-Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la primera contracción.
+Criterio por defecto 2/10/120 salvo que se diga otro. `t0` es el inicio de la primera contracción de la serie; el caso L añade una contracción aislada antes de `t0`.
 
 | Caso | Situación | Resultado esperado |
 |---|---|---|
@@ -137,15 +143,17 @@ Guías semana a semana, posparto, salud mental, compartir con pareja, IA/RAG, ba
 
 - **Segundo plano:** el criterio solo se evalúa con la app abierta. Keep-awake lo mitiga; no hay garantía con la pantalla bloqueada (se comprueba en T-12).
 - **iOS:** la firma con Apple ID gratuita caduca a los 7 días. Instalar cerca del uso previsto, o usar la versión web.
-- **Condiciones de uso:** la app no se usa para decidir hasta que T-01 a T-08, T-11 (aviso) y T-12 (prueba en el móvil real) estén completas y en verde **y** P-02 esté resuelta (valores del criterio y su fuente confirmados). Los tests solo comprueban los valores propuestos.
+- **Condiciones de uso:** la app no se usa para decidir hasta que T-01 a T-08, T-10 (ajustes: criterio y teléfono), T-11 (aviso) y T-12 (prueba en el móvil real) estén completas y en verde **y** P-02 esté resuelta (valores del criterio y su fuente confirmados). Los tests solo comprueban los valores propuestos.
 
 ## Preguntas abiertas
 
-- P-01: plataforma de instalación (Android, iOS o las dos). Decide T-06.
-- P-02: valores del criterio y regla de "sostenido".
-- P-03: teléfono del hospital por defecto.
-- P-04: fuente para movimiento fetal disminuido.
-- P-05: cómo entra el contenido de la guía en la app. Bloquea T-09.
+Las preguntas están en el repo privado; aquí solo lo que bloquean.
+
+- P-01: decide T-06.
+- P-02: bloquea el uso real (condiciones de uso) y la regla de "sostenido".
+- P-03: valor por defecto de T-10.
+- P-04: contenido de T-09.
+- P-05: bloquea T-09.
 
 ## Estado
 
