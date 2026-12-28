@@ -10,3 +10,7 @@ export * from './format/duration';
 export * from './criterion-progress';
 export * from './emergency-calls';
 export * from './settings-phone';
+export * from './haptics';
+export * from './keep-awake';
+export * from './web-haptics';
+export * from './web-keep-awake';
