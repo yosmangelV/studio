@@ -191,10 +191,12 @@ export interface PaginatedStudents {
 }
 
 export interface PaidStudentInfo {
+  payment_id: string;
   student_id: string;
   student_name: string;
   paid_at: string;
   amount: number;
+  payment_method: PaymentMethod;
 }
 
 export type PaymentAnalyticsResponseByMethod = {[key: string]: MethodStats};
@@ -255,6 +257,7 @@ export interface PaymentResponse {
 
 export interface PaymentSummaryResponse {
   period: string;
+  total_amount: number;
   paid: PaidStudentInfo[];
   pending: UnpaidStudentInfo[];
   overdue: UnpaidStudentInfo[];

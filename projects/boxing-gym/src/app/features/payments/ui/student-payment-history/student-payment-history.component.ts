@@ -1,5 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { X } from 'lucide-angular';
 import { ButtonComponent } from 'design-system';
 import { PaymentMethod, PaymentResponse, PaymentType } from '../../../../core/api/payments.service';
@@ -32,6 +45,12 @@ export class StudentPaymentHistoryComponent {
   readonly deletePayment = output<string>();
   readonly close         = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  /** Rows loaded when "Cargar más" was pressed, to restore focus once the page arrives. */
+  private pendingFocusIndex: number | null = null;
+
   protected readonly displayPayments = computed<DisplayPayment[]>(() =>
     this.payments().map(p => ({ ...p, periodLabel: this.toPeriodLabel(p) })),
   );
@@ -51,14 +70,40 @@ export class StudentPaymentHistoryComponent {
     bizum:    'Bizum',
   };
 
+  constructor() {
+    effect(() => {
+      const loading = this.loading();
+      this.payments();
+      untracked(() => {
+        if (loading || this.pendingFocusIndex === null) return;
+        const index = this.pendingFocusIndex;
+        this.pendingFocusIndex = null;
+        afterNextRender(() => this.focusAfterLoadMore(index), { injector: this.injector });
+      });
+    });
+  }
+
+  focusHeading(): void {
+    this.heading()?.nativeElement.focus();
+  }
+
+  /** The button when it is still there, else the first row that just arrived. */
+  private focusAfterLoadMore(firstNewIndex: number): void {
+    const root = this.host.nativeElement;
+    const button = root.querySelector<HTMLElement>('[data-testid="payments-history-load-more"] button');
+    const row = root.querySelectorAll<HTMLElement>('tbody tr')[firstNewIndex];
+    (button ?? row ?? this.heading()?.nativeElement)?.focus();
+  }
+
   private toPeriodLabel(payment: PaymentResponse): string {
     if (payment.type !== 'monthly_fee' || !payment.period_year || !payment.period_month) {
-      return '—';
+      return 'Sin periodo';
     }
     return periodLabel(payment.period_year, payment.period_month);
   }
 
   protected onLoadMore(): void {
+    this.pendingFocusIndex = this.payments().length;
     this.loadMore.emit({ limit: PAGE_SIZE, offset: this.currentOffset() + PAGE_SIZE });
   }
 

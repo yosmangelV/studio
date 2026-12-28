@@ -7,6 +7,25 @@
     No hay datos para este mes.
   </p>
 } @else {
+  <dl class="payment-summary-dashboard__totals" data-testid="payments-summary-totals">
+    <div class="payment-summary-dashboard__total payment-summary-dashboard__total--main">
+      <dt>Total cobrado</dt>
+      <dd data-testid="payments-total-amount">{{ totalAmount() | currency:'EUR':'symbol':'1.2-2':'es-ES' }}</dd>
+    </div>
+    <div class="payment-summary-dashboard__total">
+      <dt>Pagados</dt>
+      <dd data-testid="payments-count-paid">{{ paid().length }}</dd>
+    </div>
+    <div class="payment-summary-dashboard__total">
+      <dt>Pendientes</dt>
+      <dd data-testid="payments-count-pending">{{ pending().length }}</dd>
+    </div>
+    <div class="payment-summary-dashboard__total">
+      <dt>Vencidos</dt>
+      <dd data-testid="payments-count-overdue">{{ overdue().length }}</dd>
+    </div>
+  </dl>
+
   <div class="payment-summary-dashboard" data-testid="payments-summary">
 
     <!-- Pagados -->
@@ -14,7 +33,7 @@
       [class.payment-summary-dashboard__section--paginated]="paidPages() > 1"
       data-testid="payments-section-paid">
       <header class="payment-summary-dashboard__section-header">
-        <span class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.paid" [size]="16" aria-hidden="true" /> Pagados</span>
+        <h2 class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.paid" [size]="16" aria-hidden="true" /> Pagados</h2>
         <ds-badge variant="success">{{ paid().length }}</ds-badge>
       </header>
 
@@ -28,16 +47,26 @@
                 <span class="payment-summary-dashboard__item-name">{{ student.student_name }}</span>
                 <span class="payment-summary-dashboard__item-meta">
                   {{ student.amount | currency:'EUR':'symbol':'1.2-2':'es-ES' }}
-                  &nbsp;·&nbsp;
-                  {{ student.paid_at | date:'d MMM' }}
+                  <span aria-hidden="true">&nbsp;·&nbsp;</span>
+                  {{ methodLabels[student.payment_method] }}
+                  <span aria-hidden="true">&nbsp;·&nbsp;</span>
+                  {{ student.paid_at | date:'d MMM y' }}
                 </span>
               </div>
-              <ds-button
-                variant="ghost"
-                size="sm"
-                [attr.data-testid]="'payments-history-btn-' + student.student_id"
-                (click)="onViewHistory(student)"
-              >Historial</ds-button>
+              <div class="payment-summary-dashboard__item-actions">
+                <ds-button
+                  variant="ghost"
+                  size="sm"
+                  [attr.data-testid]="'payments-history-btn-' + student.student_id"
+                  (click)="onViewHistory(student)"
+                >Historial <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
+                <ds-button
+                  variant="danger"
+                  size="sm"
+                  [attr.data-testid]="'payments-cancel-btn-' + student.payment_id"
+                  (click)="onCancel(student)"
+                >Anular <span class="payment-summary-dashboard__sr">{{ 'pago de ' + student.student_name }}</span></ds-button>
+              </div>
             </li>
           }
         </ul>
@@ -63,7 +92,7 @@
       [class.payment-summary-dashboard__section--paginated]="pendingPages() > 1"
       data-testid="payments-section-pending">
         <header class="payment-summary-dashboard__section-header">
-          <span class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.pending" [size]="16" aria-hidden="true" /> Pendientes</span>
+          <h2 class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.pending" [size]="16" aria-hidden="true" /> Pendientes</h2>
           <ds-badge variant="warning">{{ pending().length }}</ds-badge>
         </header>
         <ul class="payment-summary-dashboard__list" role="list">
@@ -76,13 +105,13 @@
                   size="sm"
                   [attr.data-testid]="'payments-history-btn-' + student.student_id"
                   (click)="onViewHistory(student)"
-                >Historial</ds-button>
+                >Historial <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
                 <ds-button
                   variant="primary"
                   size="sm"
                   [attr.data-testid]="'payments-register-btn-' + student.student_id"
                   (click)="onRegister(student)"
-                >Registrar pago</ds-button>
+                >Registrar pago <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
               </div>
             </li>
           }
@@ -109,7 +138,7 @@
       [class.payment-summary-dashboard__section--paginated]="overduePages() > 1"
       data-testid="payments-section-overdue">
         <header class="payment-summary-dashboard__section-header">
-          <span class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.overdue" [size]="16" aria-hidden="true" /> Vencidos</span>
+          <h2 class="payment-summary-dashboard__section-title"><lucide-angular [img]="icons.overdue" [size]="16" aria-hidden="true" /> Vencidos</h2>
           <ds-badge variant="danger">{{ overdue().length }}</ds-badge>
         </header>
         <ul class="payment-summary-dashboard__list" role="list">
@@ -122,13 +151,13 @@
                   size="sm"
                   [attr.data-testid]="'payments-history-btn-' + student.student_id"
                   (click)="onViewHistory(student)"
-                >Historial</ds-button>
+                >Historial <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
                 <ds-button
                   variant="primary"
                   size="sm"
                   [attr.data-testid]="'payments-register-btn-' + student.student_id"
                   (click)="onRegister(student)"
-                >Registrar pago</ds-button>
+                >Registrar pago <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
               </div>
             </li>
           }
@@ -155,20 +184,20 @@
       [class.payment-summary-dashboard__section--paginated]="atRiskPages() > 1"
       data-testid="payments-section-at-risk">
         <header class="payment-summary-dashboard__section-header">
-          <span class="payment-summary-dashboard__section-title">
+          <h2 class="payment-summary-dashboard__section-title">
             <lucide-angular [img]="icons.atRisk" [size]="16" aria-hidden="true" /> En riesgo de inactividad
-          </span>
+          </h2>
           <ds-badge variant="danger">{{ atRisk().length }}</ds-badge>
         </header>
         <p class="payment-summary-dashboard__at-risk-warning">
-          Llevan 2 o más meses consecutivos sin pagar.
+          Meses seguidos sin pagar hasta el mes seleccionado. Marcar como inactivo es decisión tuya.
         </p>
         <ul class="payment-summary-dashboard__list" role="list">
           @for (student of atRiskSlice(); track student.student_id) {
             <li class="payment-summary-dashboard__item" [attr.data-testid]="'payments-at-risk-item-' + student.student_id">
               <div class="payment-summary-dashboard__item-info">
                 <span class="payment-summary-dashboard__item-name">{{ student.student_name }}</span>
-                <span class="payment-summary-dashboard__item-months">
+                <span class="payment-summary-dashboard__item-months" [attr.data-testid]="'payments-months-unpaid-' + student.student_id">
                   {{ student.months_unpaid | i18nPlural: {'=1': '# mes', 'other': '# meses'} }} sin pagar
                 </span>
               </div>
@@ -178,13 +207,13 @@
                   size="sm"
                   [attr.data-testid]="'payments-history-btn-' + student.student_id"
                   (click)="onViewHistory(student)"
-                >Historial</ds-button>
+                >Historial <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
                 <ds-button
                   variant="primary"
                   size="sm"
                   [attr.data-testid]="'payments-register-btn-' + student.student_id"
                   (click)="onRegister(student)"
-                >Registrar pago</ds-button>
+                >Registrar pago <span class="payment-summary-dashboard__sr">{{ 'de ' + student.student_name }}</span></ds-button>
               </div>
             </li>
           }

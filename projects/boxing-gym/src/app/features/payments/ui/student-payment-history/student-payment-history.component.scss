@@ -34,6 +34,11 @@
     overflow-x: auto;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
+
+    &:focus-visible {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: 2px;
+    }
   }
 
   &__table {
@@ -108,4 +113,15 @@
     font-size: 0.875rem;
     color: var(--color-text-secondary);
   }
+}
+
+.student-payment-history__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

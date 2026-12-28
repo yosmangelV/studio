@@ -100,3 +100,31 @@
     padding: 1.5rem;
   }
 }
+
+.payments-dashboard__success {
+  margin: 0;
+  color: var(--color-success);
+  font-weight: var(--font-semibold);
+}
+
+// The summary announcement is for screen readers only; the page already shows the same numbers.
+.payments-dashboard__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Without a visible message the region stays out of the flex gap (it must stay rendered to announce).
+.payments-dashboard__live:not(:has(.payments-dashboard__success)) {
+  position: absolute;
+}
+
+.payments-dashboard__hint {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}

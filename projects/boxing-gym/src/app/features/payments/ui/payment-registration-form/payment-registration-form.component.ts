@@ -8,7 +8,13 @@ import {
   input,
   output,
   signal,
+  DestroyRef,
+  untracked,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { startWith } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonComponent, FormFieldComponent } from 'design-system';
 import {
@@ -16,24 +22,33 @@ import {
   PaymentMethod,
   PaymentType,
 } from '../../../../core/api/payments.service';
-import { StudentResponse } from '../../../../core/api/students.service';
-import { currentPeriod } from '../../utils/period';
+import { StudentOption } from '../../data-access/student-lookup.service';
+import { StudentPickerComponent } from '../student-picker/student-picker.component';
+import { periodLabelFromKey } from '../../utils/period';
+
+export interface PaymentSaveEvent {
+  payload: PaymentCreate;
+  studentName: string;
+}
 
 @Component({
   selector: 'app-payment-registration-form',
   standalone: true,
-  imports: [ReactiveFormsModule, FormFieldComponent, ButtonComponent],
+  imports: [ReactiveFormsModule, FormFieldComponent, ButtonComponent, StudentPickerComponent],
   templateUrl: './payment-registration-form.component.html',
   styleUrl: './payment-registration-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentRegistrationFormComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly students          = input<StudentResponse[]>([]);
-  readonly prefilledStudentId = input<string | null>(null);
+  /** Billing period selected in the summary ('YYYY-MM'): the default for a monthly fee. */
+  readonly period            = input.required<string>();
+  readonly prefilledStudent  = input<StudentOption | null>(null);
+  readonly saving            = input(false);
 
-  readonly save   = output<PaymentCreate>();
+  readonly save   = output<PaymentSaveEvent>();
   readonly cancel = output<void>();
 
   protected readonly paymentTypes: PaymentType[]   = ['monthly_fee', 'material'];
@@ -53,29 +68,58 @@ export class PaymentRegistrationFormComponent implements OnInit {
   protected readonly selectedType = signal<PaymentType>('monthly_fee');
   protected readonly isMonthlyFee = computed(() => this.selectedType() === 'monthly_fee');
 
-  protected readonly defaultPeriod = currentPeriod();
-
   readonly form = this.fb.group({
     // null = nothing chosen yet, matching the [ngValue]="null" prompt options.
     student_id:     this.fb.control<string | null>(null, Validators.required),
     type:           ['monthly_fee' as PaymentType, Validators.required],
-    period:         [this.defaultPeriod, Validators.required],
+    period:         ['', Validators.required],
     amount:         [null as number | null, [Validators.required, Validators.min(0.01)]],
     payment_method: this.fb.control<PaymentMethod | null>(null, Validators.required),
     notes:          [''],
   });
 
+  protected readonly formPeriod = toSignal(
+    this.form.controls.period.valueChanges.pipe(startWith(this.form.controls.period.value)),
+    { requireSync: true },
+  );
+
+  private readonly picker = viewChild(StudentPickerComponent);
+  private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
+
+  protected readonly selectedStudent = signal<StudentOption | null>(null);
+
+  /** "Mensualidad de enero de 2027": what will be saved, stated before saving. */
+  protected readonly monthlyFeeLabel = computed(() => {
+    const period = this.formPeriod();
+    if (!period) return '';
+    const label = periodLabelFromKey(period);
+    return `Mensualidad de ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  });
+
   constructor() {
+    // The summary month is the default; a month the admin typed by hand is kept until it changes.
     effect(() => {
-      const prefilled = this.prefilledStudentId();
-      if (prefilled) {
-        this.form.patchValue({ student_id: prefilled });
-      }
+      const period = this.period();
+      untracked(() => {
+        if (this.selectedType() === 'monthly_fee') this.form.controls.period.setValue(period);
+      });
     });
   }
 
+  /** Moves focus into the form: the amount when the student is already chosen, else the student. */
+  focusInitial(): void {
+    if (this.prefilledStudent()) this.amountInput()?.nativeElement.focus();
+    else this.picker()?.focus();
+  }
+
+  protected onStudentSelected(student: StudentOption | null): void {
+    this.selectedStudent.set(student);
+    this.form.controls.student_id.setValue(student?.id ?? null);
+    this.form.controls.student_id.markAsTouched();
+  }
+
   ngOnInit(): void {
-    this.form.get('type')!.valueChanges.subscribe(type => {
+    this.form.get('type')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(type => {
       const notesControl = this.form.get('notes')!;
       const periodControl = this.form.get('period')!;
       this.selectedType.set(type as PaymentType);
@@ -88,7 +132,7 @@ export class PaymentRegistrationFormComponent implements OnInit {
         notesControl.clearValidators();
         notesControl.reset('');
         periodControl.setValidators(Validators.required);
-        periodControl.setValue(this.defaultPeriod);
+        periodControl.setValue(this.period());
       }
       notesControl.updateValueAndValidity();
       periodControl.updateValueAndValidity();
@@ -97,7 +141,7 @@ export class PaymentRegistrationFormComponent implements OnInit {
 
   protected onSubmit(): void {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.saving()) return;
 
     const raw = this.form.getRawValue();
     const payload: PaymentCreate = {
@@ -114,6 +158,6 @@ export class PaymentRegistrationFormComponent implements OnInit {
       payload.period_month = Number(month);
     }
 
-    this.save.emit(payload);
+    this.save.emit({ payload, studentName: this.selectedStudent()?.name ?? '' });
   }
 }

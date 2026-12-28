@@ -1,0 +1,100 @@
+.student-picker {
+  position: relative;
+
+  &__input {
+    width: 100%;
+    min-height: var(--size-touch-target);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: 0.9375rem;
+    outline: none; // a11y-ok: :focus-visible sets a --color-border-focus border
+
+    &:focus-visible {
+      border-color: var(--color-border-focus);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-border-focus) 25%, transparent);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-error);
+    }
+  }
+
+  &__listbox {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 10;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    max-height: 16rem;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__option,
+  &__message {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch-target);
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    color: var(--color-text-primary);
+  }
+
+  &__option {
+    cursor: pointer;
+
+    &:hover,
+    &--active {
+      background: color-mix(in srgb, var(--color-primary-500) 12%, var(--color-surface));
+    }
+
+    // The active option is shown by background AND an outline, never by colour alone.
+    &--active {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: -2px;
+    }
+
+    &[aria-selected='true'] {
+      font-weight: var(--font-semibold);
+    }
+  }
+
+  &__message {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 10;
+    margin: 0.25rem 0 0;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+  }
+
+  &__hint {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-secondary);
+  }
+
+  &__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

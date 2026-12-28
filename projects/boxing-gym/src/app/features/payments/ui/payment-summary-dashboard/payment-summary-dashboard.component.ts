@@ -1,10 +1,20 @@
 import { CurrencyPipe, DatePipe, I18nPluralPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { CircleCheck, Hourglass, LucideAngularModule, Siren, TriangleAlert } from 'lucide-angular';
 import { BadgeComponent, ButtonComponent, PaginationComponent } from 'design-system';
-import { AtRiskStudentInfo, PaidStudentInfo, PaymentSummaryResponse, UnpaidStudentInfo } from '../../../../core/api/payments.service';
+import { AtRiskStudentInfo, PaidStudentInfo, PaymentMethod, PaymentSummaryResponse, UnpaidStudentInfo } from '../../../../core/api/payments.service';
 
 const PAGE_SIZE = 10;
+
+export interface RegisterPaymentRequest {
+  studentId: string;
+  studentName: string;
+}
+
+export interface CancelPaymentRequest {
+  paymentId: string;
+  studentName: string;
+}
 
 @Component({
   selector: 'app-payment-summary-dashboard',
@@ -20,13 +30,22 @@ export class PaymentSummaryDashboardComponent {
   readonly summary = input<PaymentSummaryResponse | null>(null);
   readonly loading = input(false);
 
-  readonly registerPayment = output<string | null>();
+  readonly registerPayment = output<RegisterPaymentRequest>();
   readonly viewHistory     = output<{ studentId: string; studentName: string }>();
+  readonly cancelPayment   = output<CancelPaymentRequest>();
+
+  protected readonly methodLabels: Record<PaymentMethod, string> = {
+    cash:     'Efectivo',
+    transfer: 'Transferencia',
+    bizum:    'Bizum',
+  };
 
   protected readonly paid    = computed(() => this.summary()?.paid                  ?? []);
   protected readonly pending = computed(() => this.summary()?.pending               ?? []);
   protected readonly overdue = computed(() => this.summary()?.overdue               ?? []);
   protected readonly atRisk  = computed(() => this.summary()?.at_risk_of_inactivity ?? []);
+
+  protected readonly totalAmount = computed(() => this.summary()?.total_amount ?? 0);
 
   protected readonly paidPage    = signal(1);
   protected readonly pendingPage = signal(1);
@@ -43,8 +62,26 @@ export class PaymentSummaryDashboardComponent {
   protected readonly overdueSlice = computed(() => this.overdue().slice((this.overduePage() - 1) * PAGE_SIZE, this.overduePage() * PAGE_SIZE));
   protected readonly atRiskSlice  = computed(() => this.atRisk() .slice((this.atRiskPage()  - 1) * PAGE_SIZE, this.atRiskPage()  * PAGE_SIZE));
 
-  protected onRegister(student: PaidStudentInfo | UnpaidStudentInfo | AtRiskStudentInfo | null): void {
-    this.registerPayment.emit(student?.student_id ?? null);
+  constructor() {
+    // A new summary (other month, or a payment just cancelled) can have fewer pages than the current one.
+    effect(() => {
+      this.summary();
+      this.paidPage.set(1);
+      this.pendingPage.set(1);
+      this.overduePage.set(1);
+      this.atRiskPage.set(1);
+    });
+  }
+
+  protected onRegister(student: UnpaidStudentInfo | AtRiskStudentInfo): void {
+    this.registerPayment.emit({ studentId: student.student_id, studentName: student.student_name });
+  }
+
+  protected onCancel(payment: PaidStudentInfo): void {
+    if (!confirm(`¿Anular el pago de ${payment.student_name}? Volverá a aparecer como sin pagar en este mes.`)) {
+      return;
+    }
+    this.cancelPayment.emit({ paymentId: payment.payment_id, studentName: payment.student_name });
   }
 
   protected onViewHistory(student: PaidStudentInfo | UnpaidStudentInfo | AtRiskStudentInfo): void {
