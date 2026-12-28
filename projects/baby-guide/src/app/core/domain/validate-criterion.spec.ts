@@ -40,8 +40,7 @@ describe('validateCriterion', () => {
     ['sustainMin', 240],
   ] as const)('accepts %s = %d at the limit', (field, value) => {
     const result = validateCriterion({ ...base, windowMin: 10, sustainMin: 120, [field]: value });
-    const errors = result.ok ? [] : result.errors;
-    expect(errors.filter((e) => e.code === 'out-of-range')).toEqual([]);
+    expect(result.ok).toBe(true);
   });
 
   it('rejects a decimal value', () => {
@@ -71,6 +70,25 @@ describe('validateCriterion', () => {
     const malformed = { minCount: undefined, windowMin: null, sustainMin: 'x' } as unknown as Criterion;
     expect(() => validateCriterion(malformed)).not.toThrow();
     expect(validateCriterion(malformed).ok).toBe(false);
+  });
+
+  it.each([null, undefined, 42, {}])('reports every field as not-integer for %s', (input) => {
+    const result = validateCriterion(input);
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        { code: 'not-integer', field: 'minCount' },
+        { code: 'not-integer', field: 'windowMin' },
+        { code: 'not-integer', field: 'sustainMin' },
+      ],
+    });
+  });
+
+  it('returns a new object with only the three criterion fields', () => {
+    const input = { ...base, extra: 'x' };
+    const result = validateCriterion(input);
+    expect(result).toEqual({ ok: true, value: base });
+    if (result.ok) expect(result.value).not.toBe(input);
   });
 
   it('uses 2/10/60 as the PRETERM preset', () => {

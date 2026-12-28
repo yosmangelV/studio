@@ -14,14 +14,19 @@ export type CriterionValidation =
 
 const FIELDS = ['minCount', 'windowMin', 'sustainMin'] as const satisfies readonly (keyof Criterion)[];
 
-/** Checks a criterion. Returns every error found, never throws. */
-export function validateCriterion(criterion: Criterion): CriterionValidation {
+/** Reads a field from an unknown input. Anything that is not an object has no fields. */
+function readField(input: unknown, field: keyof Criterion): unknown {
+  return typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[field] : undefined;
+}
+
+/** Checks a criterion. Accepts any input, returns every error found, never throws. */
+export function validateCriterion(input: unknown): CriterionValidation {
   const errors: CriterionError[] = [];
-  const valid: Partial<Record<keyof Criterion, boolean>> = {};
+  const read: Partial<Record<keyof Criterion, number>> = {};
 
   for (const field of FIELDS) {
-    const value = criterion[field];
-    if (!Number.isInteger(value)) {
+    const value = readField(input, field);
+    if (typeof value !== 'number' || !Number.isInteger(value)) {
       errors.push({ code: 'not-integer', field });
       continue;
     }
@@ -30,12 +35,16 @@ export function validateCriterion(criterion: Criterion): CriterionValidation {
       errors.push({ code: 'out-of-range', field });
       continue;
     }
-    valid[field] = true;
+    read[field] = value;
   }
 
-  if (valid.windowMin && valid.sustainMin && criterion.sustainMin % criterion.windowMin !== 0) {
+  const { minCount, windowMin, sustainMin } = read;
+  if (windowMin !== undefined && sustainMin !== undefined && sustainMin % windowMin !== 0) {
     errors.push({ code: 'not-multiple-of-window', field: 'sustainMin' });
   }
 
-  return errors.length === 0 ? { ok: true, value: criterion } : { ok: false, errors };
+  if (errors.length > 0 || minCount === undefined || windowMin === undefined || sustainMin === undefined) {
+    return { ok: false, errors };
+  }
+  return { ok: true, value: { minCount, windowMin, sustainMin } };
 }
