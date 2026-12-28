@@ -51,7 +51,7 @@ Si el alumno **ya** tiene cuenta, `system_access` solo actualiza los permisos, c
 
 Un alumno sin cuenta se desactiva igual, con la misma escritura condicional (`auth_user_id is null`), así que un alta y una desactivación simultáneas nunca terminan las dos.
 
-El token que ya tenga emitido sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto). Reactivar (`is_active: true`) quita el bloqueo (`ban_duration: "none"`), pero no devuelve los permisos: se vuelven a dar con `system_access`. Si se reactiva antes de que caduque un token emitido antes de la baja, ese token vuelve a servir para el área del alumno hasta que caduca (como mucho, la duración del JWT). Es un riesgo aceptado: lo provoca el propio admin al reactivar, y solo da acceso de alumno a sus propios datos.
+El token que ya tenga emitido sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto). Reactivar (`is_active: true`) quita el bloqueo y **vuelve a vaciar** los permisos en la misma llamada (`update_user_by_id(uid, {"app_metadata": {"permissions": []}, "ban_duration": "none"})`), así que un permiso que un alta o un `system_access` escribiera tarde, después de la baja, no sobrevive. Los permisos se vuelven a dar con `system_access`. Si se reactiva antes de que caduque un token emitido antes de la baja, ese token vuelve a servir para el área del alumno hasta que caduca (como mucho, la duración del JWT). Es un riesgo aceptado: lo provoca el propio admin al reactivar, y solo da acceso de alumno a sus propios datos.
 
 ### Borrar un alumno con cuenta
 
@@ -134,7 +134,7 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 - Un alta y una desactivación simultáneas: solo una termina.
 - Borrar un alumno con cuenta: 409. Sin cuenta: se borra.
 - Un fallo al poner los permisos deja al alumno enlazado y no borra el usuario; un `PATCH` con `system_access` lo completa.
-- Desactivar a un alumno con cuenta vacía sus permisos y bloquea el usuario; si Supabase falla, el alumno sigue activo; si falla el guardado, repetir la desactivación la completa. Reactivarlo quita el bloqueo sin devolver permisos.
+- Desactivar a un alumno con cuenta vacía sus permisos y bloquea el usuario; si Supabase falla, el alumno sigue activo; si falla el guardado, repetir la desactivación la completa. Reactivarlo quita el bloqueo y vacía los permisos, también si un alta tardía los escribió después de la baja.
 - Reenviar: invitación si el email no está confirmado, recuperación si lo está; 409 sin cuenta y 403 si no es admin.
 - `get_current_student`: 403 sin permiso `student`, con permiso `admin` (aunque también tenga `student` y un alumno enlazado), sin alumno enlazado o con el alumno inactivo.
 - `tests/test_router_guards.py` sigue pasando: el router nuevo declara su guard.
@@ -144,7 +144,8 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 ## Migración y comprobación previa
 
 - **Migración** (siguiente número libre): función `find_auth_user_by_email(email text)`, `security definer`, que lee `auth.users` y devuelve `id` y `email_confirmed_at`, con `grant execute ... to service_role` y nada más. El cliente de Supabase no permite buscar usuarios por email.
-- **Comprobación antes de desplegar**, de solo lectura: listar los alumnos enlazados cuyo `students.email` no coincide con el email de su usuario en `auth.users`. Antes se podía cambiar uno sin el otro, y la recuperación de contraseña iría al buzón antiguo. Esos casos se corrigen a mano antes de desplegar esta spec.
+- **Orden de despliegue:** primero la API con las reglas de esta spec (`system_access` solo `["student"]`); después, en otro paso, la recuperación en el frontend y la configuración de email de Supabase. Mientras la recuperación esté activa, la API no puede volver a una versión anterior a esta spec: si hay que revertir, se desactiva antes la recuperación (plantillas y redirect de Supabase).
+- **Comprobación de solo lectura**, que se repite **justo antes de activar la recuperación**, no solo antes de desplegar la API, para cubrir las cuentas creadas entre medias: listar los alumnos enlazados cuyo `students.email` no coincide con el email de su usuario en `auth.users`. Antes se podía cambiar uno sin el otro, y la recuperación de contraseña iría al buzón antiguo. Esos casos se corrigen a mano antes de activar la recuperación.
 - En la misma comprobación: listar los alumnos enlazados cuyo usuario tiene `instructor` o `admin` (cuentas mixtas de antes del [ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). El propietario decide a mano, por cada una, si se queda como staff (se desenlaza del alumno) o como alumno (se le quitan los permisos de staff).
 - Y listar **todas** las cuentas con `instructor` o `admin`, enlazadas o no: un alumno borrado antes de esta spec pudo dejar una cuenta de staff sin ficha, que la recuperación de contraseña haría utilizable. El propietario confirma que cada una es de alguien del staff y bloquea a mano las que no.
 
