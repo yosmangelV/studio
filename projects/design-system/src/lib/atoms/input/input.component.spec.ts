@@ -65,4 +65,14 @@ describe('InputComponent', () => {
     });
     expect(screen.getByTestId('login-email')).toBeInTheDocument();
   });
+
+  it('marks the native input as required when required is true', async () => {
+    await render(InputComponent, { componentInputs: { required: true } });
+    expect(screen.getByRole('textbox')).toBeRequired();
+  });
+
+  it('is not required by default', async () => {
+    await render(InputComponent, {});
+    expect(screen.getByRole('textbox')).not.toBeRequired();
+  });
 });

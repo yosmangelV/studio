@@ -318,9 +318,17 @@ export interface ScheduleUpdate {
   slots: ScheduleSlot[];
 }
 
+export type StudentCreateEmail = string | null;
+
 export type StudentCreatePhone = string | null;
 
 export type StudentCreateWeight = number | null;
+
+export type StudentCreateGuardianName = string | null;
+
+export type StudentCreateGuardianPhone = string | null;
+
+export type StudentCreateGuardianEmail = string | null;
 
 export type StudentCreateSystemAccess = SystemAccessCreate | null;
 
@@ -330,13 +338,16 @@ export interface StudentCreate {
    * @maxLength 100
    */
   full_name: string;
-  email: string;
+  email?: StudentCreateEmail;
   phone?: StudentCreatePhone;
   birth_date: string;
   enrollment_date: string;
   level: StudentLevel;
   is_active?: boolean;
   weight?: StudentCreateWeight;
+  guardian_name?: StudentCreateGuardianName;
+  guardian_phone?: StudentCreateGuardianPhone;
+  guardian_email?: StudentCreateGuardianEmail;
   system_access?: StudentCreateSystemAccess;
 }
 
@@ -350,26 +361,33 @@ export const StudentLevel = {
   advanced: 'advanced',
 } as const;
 
+export type StudentResponseEmail = string | null;
+
 export type StudentResponsePhone = string | null;
 
 export type StudentResponseWeight = number | null;
 
+export type StudentResponseGuardianName = string | null;
+
+export type StudentResponseGuardianPhone = string | null;
+
+export type StudentResponseGuardianEmail = string | null;
+
 export type StudentResponseAuthUserId = string | null;
 
 export interface StudentResponse {
-  /**
-   * @minLength 2
-   * @maxLength 100
-   */
+  id: string;
   full_name: string;
-  email: string;
+  email?: StudentResponseEmail;
   phone?: StudentResponsePhone;
   birth_date: string;
   enrollment_date: string;
   level: StudentLevel;
-  is_active?: boolean;
+  is_active: boolean;
   weight?: StudentResponseWeight;
-  id: string;
+  guardian_name?: StudentResponseGuardianName;
+  guardian_phone?: StudentResponseGuardianPhone;
+  guardian_email?: StudentResponseGuardianEmail;
   auth_user_id?: StudentResponseAuthUserId;
   permissions?: string[];
   created_at: string;
@@ -384,22 +402,37 @@ export type StudentUpdatePhone = string | null;
 
 export type StudentUpdateBirthDate = string | null;
 
+export type StudentUpdateEnrollmentDate = string | null;
+
 export type StudentUpdateLevel = StudentLevel | null;
 
 export type StudentUpdateIsActive = boolean | null;
 
 export type StudentUpdateWeight = number | null;
 
+export type StudentUpdateGuardianName = string | null;
+
+export type StudentUpdateGuardianPhone = string | null;
+
+export type StudentUpdateGuardianEmail = string | null;
+
 export type StudentUpdateSystemAccess = SystemAccessCreate | null;
 
+/**
+ * PATCH body. A field that is not sent is left alone; an explicit null clears optional fields.
+ */
 export interface StudentUpdate {
   full_name?: StudentUpdateFullName;
   email?: StudentUpdateEmail;
   phone?: StudentUpdatePhone;
   birth_date?: StudentUpdateBirthDate;
+  enrollment_date?: StudentUpdateEnrollmentDate;
   level?: StudentUpdateLevel;
   is_active?: StudentUpdateIsActive;
   weight?: StudentUpdateWeight;
+  guardian_name?: StudentUpdateGuardianName;
+  guardian_phone?: StudentUpdateGuardianPhone;
+  guardian_email?: StudentUpdateGuardianEmail;
   system_access?: StudentUpdateSystemAccess;
 }
 

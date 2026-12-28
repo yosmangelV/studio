@@ -31,6 +31,7 @@ export class InputComponent implements ControlValueAccessor {
   readonly autocomplete = input<string>('off');
   readonly hasError     = input<boolean>(false);
   readonly testId       = input<string>('');
+  readonly required     = input<boolean>(false);
 
   protected readonly value    = signal('');
   protected readonly disabled = signal(false);

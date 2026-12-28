@@ -16,7 +16,7 @@
   </header>
 
   @if (service.error()) {
-    <p class="students-page__error">{{ service.error() }}</p>
+    <p class="students-page__error" role="alert" data-testid="students-error">{{ service.error() }}</p>
   }
 
   @if (mode() === 'list') {
@@ -24,7 +24,9 @@
       <input
         class="students-page__search"
         type="search"
-        placeholder="Buscar por nombre o email…"
+        aria-label="Buscar alumnos"
+        data-testid="students-search-input"
+        placeholder="Buscar por nombre, email o tutor"
         [value]="service.search()"
         (input)="onSearch($any($event.target).value)"
       />

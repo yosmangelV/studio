@@ -21,7 +21,7 @@
     </ds-form-field>
 
     <ds-form-field
-      label="Email"
+      label="Email (opcional)"
       inputId="email"
       [hasError]="form.controls.email.touched && form.controls.email.invalid"
       errorMessage="Introduce un email válido."
@@ -66,6 +66,82 @@
         formControlName="birth_date"
       />
     </ds-form-field>
+
+    <p
+      class="student-form__sr-only"
+      role="status"
+      aria-live="polite"
+      data-testid="students-guardian-announcement"
+    >{{ guardianAnnouncement() }}</p>
+
+    @if (showGuardian()) {
+      <fieldset class="student-form__guardian" data-testid="students-guardian-fieldset">
+        <legend class="student-form__legend">Tutor</legend>
+        @if (minor()) {
+          <p class="student-form__note" data-testid="students-guardian-note">
+            @if (missingGuardian()) {
+              Este alumno es menor de 18 años y no tiene tutor registrado. Completa los datos del tutor para guardar.
+            } @else {
+              El alumno es menor de 18 años: el nombre, el teléfono y el email del tutor son obligatorios.
+            }
+          </p>
+        } @else {
+          <p class="student-form__note" data-testid="students-guardian-note">
+            El alumno ya tiene 18 años. Puedes dejar vacíos los datos del tutor para borrarlos.
+          </p>
+        }
+        <div class="student-form__grid">
+          <ds-form-field
+            label="Nombre del tutor"
+            inputId="guardian_name"
+            [hasError]="form.controls.guardian_name.touched && form.controls.guardian_name.invalid"
+            errorMessage="Mínimo 2 caracteres, máximo 100."
+          >
+            <ds-input
+              inputId="guardian_name"
+              testId="students-guardian-name-input"
+              autocomplete="off"
+              [required]="minor()"
+              [hasError]="form.controls.guardian_name.touched && form.controls.guardian_name.invalid"
+              formControlName="guardian_name"
+            />
+          </ds-form-field>
+
+          <ds-form-field
+            label="Teléfono del tutor"
+            inputId="guardian_phone"
+            [hasError]="form.controls.guardian_phone.touched && form.controls.guardian_phone.invalid"
+            errorMessage="Obligatorio para menores. Solo números, espacios y +."
+          >
+            <ds-input
+              inputId="guardian_phone"
+              type="tel"
+              placeholder="+34 600 000 000"
+              testId="students-guardian-phone-input"
+              [required]="minor()"
+              [hasError]="form.controls.guardian_phone.touched && form.controls.guardian_phone.invalid"
+              formControlName="guardian_phone"
+            />
+          </ds-form-field>
+
+          <ds-form-field
+            label="Email del tutor"
+            inputId="guardian_email"
+            [hasError]="form.controls.guardian_email.touched && form.controls.guardian_email.invalid"
+            errorMessage="Introduce un email válido."
+          >
+            <ds-input
+              inputId="guardian_email"
+              type="email"
+              testId="students-guardian-email-input"
+              [required]="minor()"
+              [hasError]="form.controls.guardian_email.touched && form.controls.guardian_email.invalid"
+              formControlName="guardian_email"
+            />
+          </ds-form-field>
+        </div>
+      </fieldset>
+    }
 
     <ds-form-field
       label="Fecha de inscripción"
@@ -130,19 +206,34 @@
   </div>
 
   <div class="student-form__system-access">
-    <div class="student-form__permissions" formGroupName="permissions">
-      <p class="student-form__permissions-label">Permisos</p>
+    <fieldset class="student-form__permissions" formGroupName="permissions">
+      <legend class="student-form__permissions-label">Acceso a la app</legend>
+      @if (!hasEmail()) {
+        <p class="student-form__note" id="students-access-hint" data-testid="students-access-hint">
+          Añade el email del alumno para poder darle acceso a la app.
+        </p>
+      }
       <div class="student-form__permissions-checks">
         <label class="student-form__checkbox-label">
-          <input type="checkbox" data-testid="perm-student" formControlName="student" />
+          <input
+            type="checkbox"
+            data-testid="perm-student"
+            formControlName="student"
+            [attr.aria-describedby]="hasEmail() ? null : 'students-access-hint'"
+          />
           Estudiante
         </label>
         <label class="student-form__checkbox-label">
-          <input type="checkbox" data-testid="perm-instructor" formControlName="instructor" />
+          <input
+            type="checkbox"
+            data-testid="perm-instructor"
+            formControlName="instructor"
+            [attr.aria-describedby]="hasEmail() ? null : 'students-access-hint'"
+          />
           Instructor
         </label>
       </div>
-    </div>
+    </fieldset>
   </div>
 
   <div class="student-form__actions">

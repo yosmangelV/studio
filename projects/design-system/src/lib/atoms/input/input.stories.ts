@@ -37,6 +37,10 @@ export const Invalid: Story = {
   args: { hasError: true, placeholder: 'Valor inválido' },
 };
 
+export const Required: Story = {
+  args: { required: true, placeholder: 'Campo obligatorio' },
+};
+
 export const Password: Story = {
   args: { type: 'password', placeholder: '••••••••', autocomplete: 'current-password' },
 };

@@ -6,6 +6,7 @@
   [autocomplete]="autocomplete()"
   [class]="inputClasses()"
   [disabled]="disabled()"
+  [required]="required()"
   [attr.data-testid]="testId() || null"
   (input)="onInput($event)"
   (blur)="onTouched()"
