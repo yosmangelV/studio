@@ -163,6 +163,8 @@
   // Interaction — smallest box any control may have (root CLAUDE.md: 44x44px)
   // ---------------------------------------------------------------------------
   --size-touch-target: 44px;
+  --size-touch-target-xl: 5.5rem; // 88px: a primary action pressed under stress
+  --size-touch-target-call: 3.5rem; // 56px: emergency call links
 
   // ---------------------------------------------------------------------------
   // Transitions & Animation
@@ -239,6 +241,7 @@
   --color-success: #4ade80;
   --color-warning: #fbbf24;
   --color-error:   #fca5a5;
+  --color-info:    #38bdf8;
 
   // Semantic subtles ajustados para dark
   --color-success-subtle: #14532d;

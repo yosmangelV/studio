@@ -32,7 +32,7 @@ The button keeps its size so the layout does not shift.
     },
     size: {
       control: 'select',
-      options: ['sm', 'md', 'lg'],
+      options: ['sm', 'md', 'lg', 'xl'],
     },
     disabled: { control: 'boolean' },
     loading: { control: 'boolean' },
@@ -83,6 +83,31 @@ export const Small: Story = {
 
 export const Large: Story = {
   args: { variant: 'primary', size: 'lg' },
+};
+
+export const ExtraLarge: Story = {
+  args: { variant: 'primary', size: 'xl' },
+};
+
+const XL_VARIANTS = `
+  <ds-button variant="primary" size="xl">Principal</ds-button>
+  <ds-button variant="secondary" size="xl">Secundario</ds-button>
+  <ds-button variant="ghost" size="xl">Fantasma</ds-button>
+  <ds-button variant="danger" size="xl">Peligro</ds-button>
+  <ds-button variant="subtle" size="xl">Sutil</ds-button>
+`;
+
+export const ExtraLargeAllVariants: Story = {
+  render: (_args) => ({
+    template: `<div style="display: flex; gap: 12px; flex-wrap: wrap;">${XL_VARIANTS}</div>`,
+  }),
+};
+
+export const ExtraLargeDark: Story = {
+  render: (_args) => ({
+    template: `<div class="dark" style="background: var(--color-surface); padding: 16px; display: flex; gap: 12px; flex-wrap: wrap;">${XL_VARIANTS}</div>`,
+  }),
+  parameters: { backgrounds: { default: 'dark' } },
 };
 
 export const Loading: Story = {
@@ -148,6 +173,7 @@ export const AllSizes: Story = {
         <ds-button variant="primary" size="sm">Small</ds-button>
         <ds-button variant="primary" size="md">Medium</ds-button>
         <ds-button variant="primary" size="lg">Large</ds-button>
+        <ds-button variant="primary" size="xl">Extra large</ds-button>
       </div>
     `,
   }),

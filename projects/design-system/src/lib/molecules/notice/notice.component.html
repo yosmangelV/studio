@@ -1,0 +1,17 @@
+<div [class]="classes()" role="note" data-testid="ds-notice">
+  <lucide-angular
+    class="notice__icon"
+    [img]="icon()"
+    [size]="24"
+    [strokeWidth]="1.75"
+    aria-hidden="true"
+  />
+  <div class="notice__content">
+    @if (heading(); as title) {
+      <p class="notice__heading" data-testid="ds-notice-heading">{{ title }}</p>
+    }
+    <div class="notice__body">
+      <ng-content />
+    </div>
+  </div>
+</div>

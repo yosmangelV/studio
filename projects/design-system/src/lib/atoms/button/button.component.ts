@@ -2,7 +2,7 @@ import { Component, input, computed, HostBinding } from '@angular/core';
 import { LucideAngularModule, LucideIconData } from 'lucide-angular';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'subtle';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 /**
  * The primary interactive element of the design system.
@@ -57,7 +57,7 @@ export class ButtonComponent {
   readonly isDisabled = computed(() => this.disabled() || this.loading());
 
   readonly iconSize = computed(() => {
-    const map: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 18 };
+    const map: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 18, xl: 24 };
     return map[this.size()];
   });
 }
