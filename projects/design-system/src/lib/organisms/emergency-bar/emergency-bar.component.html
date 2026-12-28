@@ -1,0 +1,13 @@
+<section class="emergency-bar" [attr.aria-label]="label()" data-testid="ds-emergency-bar">
+  <div class="emergency-bar__calls">
+    @for (link of links(); track link.id) {
+      <a [class]="link.classes" [href]="link.href" [attr.data-testid]="'ds-emergency-bar-call-' + link.id">
+        <lucide-angular [img]="phoneIcon" [size]="24" [strokeWidth]="2" aria-hidden="true" />
+        <span>{{ link.label }}</span>
+      </a>
+    }
+  </div>
+  <div class="emergency-bar__actions">
+    <ng-content />
+  </div>
+</section>

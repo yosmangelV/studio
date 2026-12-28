@@ -22,6 +22,7 @@ describe('ButtonComponent', () => {
     ['sm', 'btn--sm'],
     ['md', 'btn--md'],
     ['lg', 'btn--lg'],
+    ['xl', 'btn--xl'],
   ] as const)('applies %s size class', async (size, expectedClass) => {
     await render(`<ds-button size="${size}">Action</ds-button>`, { imports: [ButtonComponent] });
     expect(screen.getByRole('button')).toHaveClass(expectedClass);
@@ -40,5 +41,10 @@ describe('ButtonComponent', () => {
   it('applies w-full class when fullWidth is true', async () => {
     await render(`<ds-button [fullWidth]="true">Action</ds-button>`, { imports: [ButtonComponent] });
     expect(screen.getByRole('button')).toHaveClass('w-full');
+  });
+
+  it('keeps the xl class together with the variant class', async () => {
+    await render(`<ds-button size="xl" variant="danger">Stop</ds-button>`, { imports: [ButtonComponent] });
+    expect(screen.getByRole('button', { name: 'Stop' })).toHaveClass('btn--xl', 'btn--danger');
   });
 });

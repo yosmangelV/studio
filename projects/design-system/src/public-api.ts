@@ -14,9 +14,11 @@ export * from './lib/molecules/card/card.component';
 export * from './lib/molecules/form-field/form-field.component';
 export * from './lib/molecules/pagination/pagination.component';
 export * from './lib/molecules/page-nav-menu/page-nav-menu.component';
+export * from './lib/molecules/notice/notice.component';
 
 // Organisms
 export * from './lib/organisms/hero-section/hero-section.component';
 export * from './lib/organisms/page-nav/page-nav.component';
+export * from './lib/organisms/emergency-bar/emergency-bar.component';
 export * from './lib/molecules/section-header/section-header.component';
 export * from './lib/molecules/striped-list/striped-list.component';

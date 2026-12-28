@@ -125,6 +125,60 @@
             "--color-surface-raised",
             "--color-surface-overlay"
           ]
+        },
+        {
+          "label": "notice text",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary"
+          ],
+          "bg": [
+            "--color-info-subtle",
+            "--color-warning-subtle"
+          ]
+        },
+        {
+          "label": "notice tone border and icon",
+          "min": 3,
+          "fg": [
+            "--color-info"
+          ],
+          "bg": [
+            "--color-info-subtle",
+            "--color-surface"
+          ]
+        },
+        {
+          "label": "notice warning border and icon",
+          "min": 3,
+          "fg": [
+            "--color-warning"
+          ],
+          "bg": [
+            "--color-warning-subtle",
+            "--color-surface"
+          ]
+        },
+        {
+          "label": "emergency bar neutral call",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary"
+          ],
+          "bg": [
+            "--color-surface",
+            "--color-surface-raised"
+          ]
+        },
+        {
+          "label": "emergency bar boundary",
+          "min": 3,
+          "fg": [
+            "--color-border-strong"
+          ],
+          "bg": [
+            "--color-surface-raised"
+          ]
         }
       ]
     },
@@ -248,6 +302,60 @@
             "--color-surface",
             "--color-surface-raised",
             "--color-surface-overlay"
+          ]
+        },
+        {
+          "label": "notice text",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary"
+          ],
+          "bg": [
+            "--color-info-subtle",
+            "--color-warning-subtle"
+          ]
+        },
+        {
+          "label": "notice tone border and icon",
+          "min": 3,
+          "fg": [
+            "--color-info"
+          ],
+          "bg": [
+            "--color-info-subtle",
+            "--color-surface"
+          ]
+        },
+        {
+          "label": "notice warning border and icon",
+          "min": 3,
+          "fg": [
+            "--color-warning"
+          ],
+          "bg": [
+            "--color-warning-subtle",
+            "--color-surface"
+          ]
+        },
+        {
+          "label": "emergency bar neutral call",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary"
+          ],
+          "bg": [
+            "--color-surface",
+            "--color-surface-raised"
+          ]
+        },
+        {
+          "label": "emergency bar boundary",
+          "min": 3,
+          "fg": [
+            "--color-border-strong"
+          ],
+          "bg": [
+            "--color-surface-raised"
           ]
         }
       ]
