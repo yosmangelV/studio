@@ -12,11 +12,9 @@ Si la respuesta es no, el concepto del juego no funciona y hay que replantearlo 
 
 El prototipo es desechable por diseño. No es la base del juego final.
 
-## 2. Encuadre narrativo
+## 2. Condición de victoria
 
-Este prototipo corresponde al nivel 3 (Desvío) de la estructura de 5 fases. El objetivo nunca es que el monstruo desaparezca, sino sacarlo de la zona urbana hacia terreno abierto donde el equipo pueda contenerlo.
-
-Esto importa para la condición de victoria: el borde izquierdo del escenario es la **zona de contención**, el punto de entrega, no una huida. Por eso no hace falta vida del monstruo ni mecánica de captura en el prototipo.
+El borde izquierdo del escenario es la **zona de contención**: el objetivo es llevar al monstruo hasta ahí, no que desaparezca ni que huya. Por eso no hace falta vida del monstruo ni mecánica de captura en el prototipo.
 
 ## 3. Alcance
 
@@ -46,7 +44,7 @@ Queda explícitamente fuera, aunque sea tentador:
 - Los ejes de comportamiento destrucción, reacción y especial.
 - El bucle de contención y el laboratorio.
 - La progresión de armas y el desbloqueo de mejoras.
-- La estructura completa de 5 fases.
+- El resto del juego.
 - Cualquier monstruo que no sea el Sujeto 01.
 
 ## 4. Mecánica
