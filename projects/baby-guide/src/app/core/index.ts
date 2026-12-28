@@ -8,3 +8,4 @@ export * from './session-store';
 export * from './session-store.token';
 export * from './format/duration';
 export * from './criterion-progress';
+export * from './emergency-calls';
