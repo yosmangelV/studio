@@ -1,6 +1,6 @@
 # Spec: Cuentas de alumno (Student Accounts)
 
-**Fase:** 3 — Alumnos en la app  
+**Fase:** 3: Alumnos en la app  
 **Estado:** `draft`  
 **Última actualización:** 2026-11-16  
 **Decisión:** [ADR 0005](../../../docs/decisions/0005-boxing-gym-student-accounts.md) y [ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md). Sustituye a [`user-management.md`](user-management.md).
@@ -27,6 +27,7 @@
 
 `POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": ["student"] }`, que ahora solo significa "dar acceso": cualquier otra lista es **422**. Con el alumno inactivo, **409**, y también si la misma petición trae `is_active: false`: la API responde antes de enviar ningún email o tocar datos. Cuando el alumno **no** tiene cuenta:
 
+0. Si el email efectivo (paso 1) es `null`, **422** antes de tocar Supabase Auth: un alumno menor puede no tener email propio, y la invitación nunca va al email del tutor (ver `specs/students.md`, *Alumnos menores con tutor*).
 1. Calcular el **email efectivo** de la petición: en `PATCH`, el nuevo si viene en el body y, si no, el guardado.
 2. Buscar si ya hay un usuario de Supabase con ese email, con la función `find_auth_user_by_email(email)` (ver *Migración*).
    - Con permiso `instructor` o `admin`: **409** "Ese email es de una cuenta de staff", antes de enviar ningún email, y nada cambia.

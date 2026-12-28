@@ -3,18 +3,27 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.auth import require_admin, require_instructor
 from app.students.schemas import StudentCreate, StudentUpdate, StudentResponse, PaginatedStudents
 from app.students import service
-from app.students.service import AuthUserCreationError, EmailAlreadyExistsError
+from app.students.service import StudentError
 
 # Reads: instructors and admins (require_instructor also admits admins).
-# Writes: admins only — they carry system_access.permissions, so a non-admin writer
+# Writes: admins only: they carry system_access.permissions, so a non-admin writer
 # could grant admin to anyone, themselves included.
 router = APIRouter(dependencies=[Depends(require_instructor)])
 admin_only = [Depends(require_admin)]
 
+SEARCH_MAX_LENGTH = 100
+SEARCH_PATTERN = r'^[^,()"\'\\\x00-\x1f\x7f]*$'
+
+
+def _http(error: StudentError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.detail)
+
 
 @router.get("/", response_model=PaginatedStudents)
 def list_students(
-    search: Optional[str] = Query(None),
+    # Characters with meaning in a PostgREST filter (comma, parentheses, quotes, backslash) and
+    # control characters are rejected: the term is interpolated into an `or` filter.
+    search: Optional[str] = Query(None, max_length=SEARCH_MAX_LENGTH, pattern=SEARCH_PATTERN),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
@@ -25,10 +34,8 @@ def list_students(
 def create_student(payload: StudentCreate):
     try:
         return service.create_student(payload)
-    except EmailAlreadyExistsError:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    except AuthUserCreationError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Could not create system user: {e.detail}")
+    except StudentError as e:
+        raise _http(e) from e
 
 
 @router.get("/{student_id}", response_model=StudentResponse)
@@ -41,7 +48,10 @@ def get_student(student_id: str):
 
 @router.patch("/{student_id}", response_model=StudentResponse, dependencies=admin_only)
 def update_student(student_id: str, payload: StudentUpdate):
-    student = service.update_student(student_id, payload)
+    try:
+        student = service.update_student(student_id, payload)
+    except StudentError as e:
+        raise _http(e) from e
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
     return student
@@ -49,6 +59,9 @@ def update_student(student_id: str, payload: StudentUpdate):
 
 @router.delete("/{student_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=admin_only)
 def delete_student(student_id: str):
-    deleted = service.delete_student(student_id)
+    try:
+        deleted = service.delete_student(student_id)
+    except StudentError as e:
+        raise _http(e) from e
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")

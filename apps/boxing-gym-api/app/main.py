@@ -1,4 +1,8 @@
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.students.router import router as students_router
@@ -25,6 +29,15 @@ app.include_router(students_router, prefix="/students", tags=["students"])
 app.include_router(payments_router, prefix="/payments", tags=["payments"])
 app.include_router(payments_students_router, prefix="/students", tags=["payments"])
 app.include_router(gym_profile_router, prefix="/gym-profile", tags=["gym-profile"])
+
+logger = logging.getLogger(__name__)
+
+
+@app.exception_handler(APIError)
+def database_error_handler(request: Request, exc: APIError) -> JSONResponse:
+    # Log only the code and the route: `message` and `details` can include the row (personal data).
+    logger.error("Database error %s on %s %s", exc.code, request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 @app.get("/health", tags=["health"])

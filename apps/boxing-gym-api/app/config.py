@@ -14,5 +14,8 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:4301"
 
+    # Timezone of the gym: decides who is a minor "today" (same value as the students trigger).
+    school_timezone: str = "Europe/Madrid"
+
 
 settings = Settings()
