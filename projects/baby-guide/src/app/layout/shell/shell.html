@@ -1,8 +1,12 @@
 <div class="shell" data-testid="shell">
+  <a class="shell__skip" href="#main" (click)="skipToMain($event)" data-testid="shell-skip-link">Saltar al contenido</a>
   <header class="shell__header">
     <p class="shell__name" data-testid="shell-app-name">Baby Guide</p>
   </header>
-  <main class="shell__main" id="main" data-testid="shell-main">
+  <main #main class="shell__main" id="main" tabindex="-1" data-testid="shell-main">
     <router-outlet />
   </main>
+  <div class="shell__emergency" data-testid="emergency-bar">
+    <ds-emergency-bar [calls]="emergencyCalls()" label="Llamadas de emergencia" />
+  </div>
 </div>

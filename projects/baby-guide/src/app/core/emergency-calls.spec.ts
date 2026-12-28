@@ -38,4 +38,16 @@ describe('buildEmergencyCalls', () => {
   ])('ignores the hostile or malformed phone %j', (phone) => {
     expect(buildEmergencyCalls({ hospitalPhone: phone })).toEqual([EMERGENCY]);
   });
+
+  it.each(['   ', '+   ', '1234567890123456', '+1 234 567 890 123 456'])(
+    'drops %j, which the design system bar would not render',
+    (hospitalPhone) => {
+      expect(buildEmergencyCalls({ hospitalPhone })).toHaveLength(1);
+    },
+  );
+
+  it('keeps a 15 digit phone written with spaces', () => {
+    const calls = buildEmergencyCalls({ hospitalPhone: '+000 000 000 000 000' });
+    expect(calls.map((c) => c.id)).toEqual(['emergency', 'hospital']);
+  });
 });
