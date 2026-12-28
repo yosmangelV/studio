@@ -10,5 +10,6 @@ Short records of the architecture decisions behind this monorepo: the context, w
 | [0004](0004-boxing-gym-mobile-capacitor.md) | Boxing Gym mobile: Capacitor over the existing Angular app | accepted |
 | [0005](0005-boxing-gym-student-accounts.md) | Boxing Gym: student accounts by admin invitation | accepted; point 3 partly superseded by 0006 |
 | [0006](0006-boxing-gym-student-accounts-student-only.md) | Boxing Gym: being a student is a linked row, not a permission | accepted |
+| [0007](0007-baby-guide-pwa-first.md) | Baby Guide: installable PWA first, native features behind adapters | accepted |
 
 Longer write-ups live in [`../case-studies/`](../case-studies), starting with [turning Boxing Gym into a template](../case-studies/boxing-gym-template.md).
