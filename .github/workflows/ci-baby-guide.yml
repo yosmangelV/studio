@@ -7,6 +7,7 @@ on:
       - 'projects/baby-guide/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'tsconfig.json'
       - '.github/workflows/ci-baby-guide.yml'
   pull_request:
     branches: [main]
@@ -39,6 +40,7 @@ jobs:
               - 'projects/baby-guide/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'tsconfig.json'
               - '.github/workflows/ci-baby-guide.yml'
 
   test:
