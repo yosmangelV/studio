@@ -1,3 +1,4 @@
+import { MS_PER_MIN } from './time';
 import { Contraction, EpochMs } from './types';
 
 export interface ContractionStats {
@@ -7,8 +8,6 @@ export interface ContractionStats {
   readonly meanDurationMs: number | null;
   readonly countInWindow: number;
 }
-
-const MS_PER_MIN = 60_000;
 
 const mean = (values: readonly number[]): number | null =>
   values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;

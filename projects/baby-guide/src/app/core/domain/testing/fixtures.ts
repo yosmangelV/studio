@@ -1,7 +1,8 @@
+import { MS_PER_MIN, MS_PER_SEC } from '../time';
 import { Contraction, EpochMs } from '../types';
 
-export const SEC = 1_000;
-export const MIN = 60 * SEC;
+export const SEC = MS_PER_SEC;
+export const MIN = MS_PER_MIN;
 /** Arbitrary generic epoch for tests: 2030-01-01T10:00:00Z. */
 export const T0: EpochMs = Date.UTC(2030, 0, 1, 10, 0, 0);
 
