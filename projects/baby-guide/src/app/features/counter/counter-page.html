@@ -1,0 +1,46 @@
+<section class="counter-page" data-testid="counter-page" aria-labelledby="counter-title">
+  <h1 id="counter-title" class="counter-page__title">Contador de contracciones</h1>
+
+  <div class="counter-page__notice" role="status" data-testid="storage-notice">
+    @if (storageMessage(); as message) {
+      <ds-notice tone="warning">{{ message }}</ds-notice>
+    }
+  </div>
+
+  <ds-button
+    #toggle
+    class="counter-page__toggle"
+    size="xl"
+    [variant]="toggleVariant()"
+    [fullWidth]="true"
+    data-testid="counter-toggle"
+    (click)="facade.toggle()"
+  >
+    {{ toggleLabel() }}
+  </ds-button>
+
+  @if (hasContractions()) {
+    <ds-button variant="secondary" [fullWidth]="true" data-testid="undo-last" (click)="undo()">
+      Deshacer última contracción
+    </ds-button>
+  }
+
+  <app-counter-display
+    [inProgress]="facade.inProgress()"
+    [elapsedMs]="facade.elapsedMs()"
+    [count]="count()"
+    [lastAction]="facade.lastAction()"
+    [stats]="facade.stats()"
+  />
+
+  <app-criterion-progress [view]="facade.progressView()" [criterion]="facade.criterion()" />
+
+  @if (hasContractions()) {
+    <section class="counter-page__log" aria-labelledby="log-title">
+      <h2 id="log-title" class="counter-page__subtitle">Registro</h2>
+      <div data-testid="contraction-list">
+        <ds-striped-list [items]="facade.listItems()" />
+      </div>
+    </section>
+  }
+</section>

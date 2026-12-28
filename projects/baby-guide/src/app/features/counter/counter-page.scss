@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+.counter-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.counter-page__title {
+  margin: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  font-size: var(--text-2xl);
+  color: var(--color-text-primary);
+}
+
+.counter-page__subtitle {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-text-primary);
+}
+
+.counter-page__log {
+  display: grid;
+  gap: var(--space-3);
+}
+
+// An empty status region would still add a grid gap: cancel it.
+.counter-page__notice:not(:has(*)) {
+  margin-block-end: calc(-1 * var(--space-6));
+}
+
+.counter-page__toggle {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
