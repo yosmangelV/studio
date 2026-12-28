@@ -182,7 +182,8 @@ Vídeo en tiempo real, vistas realistas con IA generativa, detección automátic
 
 - [x] One-pager (Fase 2)
 - [x] Spec técnica (Fase 3)
-- [ ] T-01 a T-03: dominio y tests (63 tests con imágenes sintéticas, 18 dic 2026) hechos en la rama `feat/barber-preview-spike` (PR #75); se marcan cuando esté en `main`, y T-04 no empieza antes. Umbrales e índices de landmarks son valores de partida para ajustar en T-04
-- [ ] T-04 y T-05: banco de pruebas y puerta con el barbero
+- [x] T-01 a T-03: dominio y tests (67 tests con imágenes sintéticas), en `main` desde el PR #75. Umbrales e índices de landmarks son valores de partida para ajustar en T-04
+- [ ] T-04: banco de pruebas construido (PR #75); falta pasarlo con las fotos de prueba
+- [ ] T-05: puerta con el barbero
 - [ ] T-06 a T-13: piloto
 - [ ] T-14: prueba en móviles reales
