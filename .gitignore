@@ -71,3 +71,7 @@ noop-out/
 /projects/barber-preview/public/mediapipe/
 # barber-preview: real test photos are third-party personal data, never committed
 /projects/barber-preview/test-photos/
+
+# Playwright output
+test-results/
+playwright-report/
