@@ -25,7 +25,7 @@
 
 ## Dar acceso: invitación
 
-`POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": [...] }`. Solo acepta `["student"]`: cualquier otra lista es **422**. Con el alumno inactivo, **409**. Cambia lo que hacen con él cuando el alumno **no** tiene cuenta:
+`POST /students` y `PATCH /students/{id}` mantienen el campo `system_access: { "permissions": [...] }`. Solo acepta `["student"]`: cualquier otra lista es **422**. Con el alumno inactivo, **409**, y también si la misma petición trae `is_active: false`: las dos cosas no se combinan, y la API responde antes de enviar ningún email o tocar datos. Cambia lo que hacen con él cuando el alumno **no** tiene cuenta:
 
 1. Calcular el **email efectivo** de la petición: en `PATCH`, el nuevo si viene en el body y, si no, el guardado.
 2. Buscar si ya hay un usuario de Supabase con ese email, con la función `find_auth_user_by_email(email)` (ver *Migración*).
@@ -51,7 +51,7 @@ Si el alumno **ya** tiene cuenta, `system_access` solo actualiza los permisos, c
 
 Un alumno sin cuenta se desactiva igual, con la misma escritura condicional (`auth_user_id is null`), así que un alta y una desactivación simultáneas nunca terminan las dos.
 
-El token que ya tenga emitido sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto). Reactivar (`is_active: true`) quita el bloqueo (`ban_duration: "none"`), pero no devuelve los permisos: se vuelven a dar con `system_access`.
+El token que ya tenga emitido sigue siendo válido hasta que caduca (la duración del JWT de Supabase, 1 hora por defecto). Reactivar (`is_active: true`) quita el bloqueo (`ban_duration: "none"`), pero no devuelve los permisos: se vuelven a dar con `system_access`. Si se reactiva antes de que caduque un token emitido antes de la baja, ese token vuelve a servir para el área del alumno hasta que caduca (como mucho, la duración del JWT). Es un riesgo aceptado: lo provoca el propio admin al reactivar, y solo da acceso de alumno a sus propios datos.
 
 ### Borrar un alumno con cuenta
 
@@ -128,7 +128,7 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 
 - Dar acceso invita al email efectivo (también cuando el mismo `PATCH` cambia el email), enlaza `auth_user_id` y pone los permisos en `app_metadata`.
 - Un usuario que ya existe sin enlazar, o enlazado a este alumno, se reutiliza: invitación si no ha confirmado el email, recuperación si lo ha confirmado. Nunca se crea un segundo usuario ni se borra ninguno.
-- `system_access` con algo distinto de `["student"]`: 422. Con el alumno inactivo: 409.
+- `system_access` con algo distinto de `["student"]`: 422. Con el alumno inactivo, o junto con `is_active: false` en la misma petición: 409, sin enviar emails ni cambiar nada.
 - Un usuario con `instructor` o `admin`: 409 sin enviar ningún email. Un usuario enlazado a otro alumno: 409 y nada cambia. Cambiar el email de un alumno con cuenta: 409.
 - La escritura condicional del enlace: si otra petición cambió, desactivó o borró el alumno a la vez, 409 y no se ponen permisos.
 - Un alta y una desactivación simultáneas: solo una termina.
@@ -146,6 +146,7 @@ En la app nativa, el mismo enlace `https://` abre la app gracias a los universal
 - **Migración** (siguiente número libre): función `find_auth_user_by_email(email text)`, `security definer`, que lee `auth.users` y devuelve `id` y `email_confirmed_at`, con `grant execute ... to service_role` y nada más. El cliente de Supabase no permite buscar usuarios por email.
 - **Comprobación antes de desplegar**, de solo lectura: listar los alumnos enlazados cuyo `students.email` no coincide con el email de su usuario en `auth.users`. Antes se podía cambiar uno sin el otro, y la recuperación de contraseña iría al buzón antiguo. Esos casos se corrigen a mano antes de desplegar esta spec.
 - En la misma comprobación: listar los alumnos enlazados cuyo usuario tiene `instructor` o `admin` (cuentas mixtas de antes del [ADR 0006](../../../docs/decisions/0006-boxing-gym-student-accounts-student-only.md)). El propietario decide a mano, por cada una, si se queda como staff (se desenlaza del alumno) o como alumno (se le quitan los permisos de staff).
+- Y listar **todas** las cuentas con `instructor` o `admin`, enlazadas o no: un alumno borrado antes de esta spec pudo dejar una cuenta de staff sin ficha, que la recuperación de contraseña haría utilizable. El propietario confirma que cada una es de alguien del staff y bloquea a mano las que no.
 
 ---
 
