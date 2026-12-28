@@ -134,7 +134,7 @@ Todos los routers declaran su guard a nivel de router. Las respuestas son schema
 | POST | `/orders/{id}/pay` | `{ payment_method, amount? }`. Crea el registro en `payments` (`type: material`, `order_id`, `amount` = total del pedido si no se indica otro, `notes` = "Pedido N: …" con sus líneas) y pasa el pedido a `paid`, todo en una transacción |
 | POST | `/orders/{id}/reject` | `{ reason }`. Solo si `requested` |
 | POST | `/orders/{id}/cancel` | Solo si `paid` y ninguna línea está `ordered` o `delivered`. Borra el pago enlazado en la misma transacción (RPC): limpia `payment_id`, borra el pago y pasa el pedido a `cancelled`. Es la única forma de borrar un pago de pedido |
-| GET | `/orders/purchase-list` | Líneas `pending` de pedidos `paid`, agrupadas por variante: producto, variante, cantidad total y, por cada línea, `item_id`, el número de pedido, el alumno y la cantidad |
+| GET | `/orders/purchase-list` | Líneas `pending` de pedidos `paid`, agrupadas por `variant_id` y la `variant_label` guardada en cada línea, para que un cambio de etiqueta no junte tallas distintas: producto, etiqueta, cantidad total y, por cada línea, `item_id`, el número de pedido, el alumno, la etiqueta y la cantidad |
 | POST | `/orders/purchase-list/mark-ordered` | `{ item_ids: [...] }`. Marca esas líneas como `ordered`, todas o ninguna: si alguna ya no está `pending`, 409 con sus ids. Recibe ids de línea, no de variante: un pedido pagado entre ver la lista y pulsar el botón no se marca sin haberlo visto. El admin marca las líneas al hacer la compra: si otro admin ya las marcó, el 409 se lo dice antes de comprarlas dos veces |
 | POST | `/orders/items/mark-delivered` | `{ item_ids: [...] }`. Desde `pending` u `ordered`. Lo usa tanto "entregar todo el pedido" como entregar una sola línea |
 
@@ -180,7 +180,7 @@ Cada cambio que el alumno debe conocer genera un evento: pagado, rechazado (con 
 - Cada transición válida, y 409 en las inválidas: anular un pedido pagado como alumno, pagar dos veces, rechazar uno pagado, anular como admin con líneas ya pedidas.
 - `pay` crea exactamente un pago `material` con el `order_id` y el importe correctos.
 - El precio y el nombre se congelan al pedir: editar la variante después no cambia el pedido.
-- `purchase-list` solo incluye líneas `pending` de pedidos `paid`, y `mark-ordered` con algún id que ya no está `pending` devuelve 409 con esos ids y no marca ninguno.
+- `purchase-list` solo incluye líneas `pending` de pedidos `paid` y separa en grupos distintos las líneas de una misma variante con etiquetas guardadas distintas, y `mark-ordered` con algún id que ya no está `pending` devuelve 409 con esos ids y no marca ninguno.
 - `DELETE /payments/{id}` de un pago con `order_id` devuelve 409 y no borra nada. Anular como admin un pedido pagado borra su pago y lo deja `cancelled`, todo o nada.
 - Los routers nuevos pasan `tests/test_router_guards.py`.
 
