@@ -1,0 +1,182 @@
+{
+  "name": "baby-guide",
+  "sources": [
+    "projects/baby-guide/src"
+  ],
+  "forbiddenTextTokens": [
+    "--bg-brand",
+    "--bg-brand-dark",
+    "--bg-alert",
+    "--color-primary-500",
+    "--color-primary-600",
+    "--color-error-solid"
+  ],
+  "themes": [
+    {
+      "name": "baby-guide (light)",
+      "layers": [
+        {
+          "file": "projects/design-system/src/styles/tokens.scss",
+          "block": ":root"
+        },
+        {
+          "file": "projects/baby-guide/src/styles/tokens.baby-guide.scss",
+          "block": "@mixin baby-guide-light"
+        }
+      ],
+      "canvas": "--bg-surface-app",
+      "checks": [
+        {
+          "label": "text on surfaces",
+          "min": 4.5,
+          "fg": [
+            "--bg-text-primary",
+            "--bg-text-secondary",
+            "--bg-text-muted",
+            "--bg-brand-text",
+            "--bg-alert-text",
+            "--color-text-primary",
+            "--color-text-secondary",
+            "--color-text-tertiary",
+            "--color-text-link",
+            "--color-text-accent",
+            "--color-error",
+            "--color-success",
+            "--color-warning"
+          ],
+          "bg": [
+            "--bg-surface-app",
+            "--bg-surface-raised",
+            "--bg-surface-overlay"
+          ]
+        },
+        {
+          "label": "text on hover/active fills",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary",
+            "--color-text-link"
+          ],
+          "bg": [
+            "--color-primary-50",
+            "--color-primary-100",
+            "--color-surface-sunken"
+          ]
+        },
+        {
+          "label": "white text on solid fills (buttons, alert card)",
+          "min": 4.5,
+          "fg": [
+            "--color-text-on-primary"
+          ],
+          "bg": [
+            "--bg-brand",
+            "--bg-brand-dark",
+            "--bg-alert",
+            "--color-primary-500",
+            "--color-primary-600",
+            "--color-error-solid"
+          ]
+        },
+        {
+          "label": "focus ring and control borders",
+          "min": 3,
+          "fg": [
+            "--color-border-focus",
+            "--color-border-strong"
+          ],
+          "bg": [
+            "--bg-surface-app",
+            "--bg-surface-raised",
+            "--bg-surface-overlay"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "baby-guide (dark)",
+      "layers": [
+        {
+          "file": "projects/design-system/src/styles/tokens.scss",
+          "block": ":root"
+        },
+        {
+          "file": "projects/design-system/src/styles/tokens.scss",
+          "block": "@mixin dark-tokens"
+        },
+        {
+          "file": "projects/baby-guide/src/styles/tokens.baby-guide.scss",
+          "block": "@mixin baby-guide-dark"
+        }
+      ],
+      "canvas": "--bg-surface-app",
+      "checks": [
+        {
+          "label": "text on surfaces",
+          "min": 4.5,
+          "fg": [
+            "--bg-text-primary",
+            "--bg-text-secondary",
+            "--bg-text-muted",
+            "--bg-brand-text",
+            "--bg-alert-text",
+            "--color-text-primary",
+            "--color-text-secondary",
+            "--color-text-tertiary",
+            "--color-text-link",
+            "--color-text-accent",
+            "--color-error",
+            "--color-success",
+            "--color-warning"
+          ],
+          "bg": [
+            "--bg-surface-app",
+            "--bg-surface-raised",
+            "--bg-surface-overlay"
+          ]
+        },
+        {
+          "label": "text on hover/active fills",
+          "min": 4.5,
+          "fg": [
+            "--color-text-primary",
+            "--color-text-link"
+          ],
+          "bg": [
+            "--color-primary-50",
+            "--color-primary-100",
+            "--color-surface-sunken"
+          ]
+        },
+        {
+          "label": "white text on solid fills (buttons, alert card)",
+          "min": 4.5,
+          "fg": [
+            "--color-text-on-primary"
+          ],
+          "bg": [
+            "--bg-brand",
+            "--bg-brand-dark",
+            "--bg-alert",
+            "--color-primary-500",
+            "--color-primary-600",
+            "--color-error-solid"
+          ]
+        },
+        {
+          "label": "focus ring and control borders",
+          "min": 3,
+          "fg": [
+            "--color-border-focus",
+            "--color-border-strong"
+          ],
+          "bg": [
+            "--bg-surface-app",
+            "--bg-surface-raised",
+            "--bg-surface-overlay"
+          ]
+        }
+      ]
+    }
+  ]
+}

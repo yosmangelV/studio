@@ -39,6 +39,12 @@
       "path": "./projects/announcement-web/tsconfig.spec.json"
     },
     {
+      "path": "./projects/baby-guide/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/baby-guide/tsconfig.spec.json"
+    },
+    {
       "path": "./projects/boxing-gym/tsconfig.app.json"
     },
     {

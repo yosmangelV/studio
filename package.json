@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "announcement": "ng serve announcement-web",
+    "baby-guide": "ng serve baby-guide --port 4310",
     "boxing-gym": "node projects/boxing-gym/scripts/set-env.js && ng serve boxing-gym --port 4301",
     "boxing-gym:build": "node projects/boxing-gym/scripts/set-env.js && ng build boxing-gym",
     "storybook": "ng run design-system:storybook",
@@ -13,7 +14,7 @@
     "kaiju:editor": "nx run kaiju-prototype:editor",
     "kaiju:play": "nx run kaiju-prototype:play",
     "kaiju:test": "nx run kaiju-prototype:test",
-    "test:contrast": "node projects/design-system/scripts/check-contrast.mjs projects/design-system/contrast.config.json projects/boxing-gym/contrast.config.json projects/announcement-web/contrast.config.json",
+    "test:contrast": "node projects/design-system/scripts/check-contrast.mjs projects/design-system/contrast.config.json projects/boxing-gym/contrast.config.json projects/announcement-web/contrast.config.json projects/baby-guide/contrast.config.json",
     "generate:api": "orval --config projects/boxing-gym/orval.config.ts"
   },
   "private": true,
