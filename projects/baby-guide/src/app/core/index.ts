@@ -6,3 +6,5 @@ export * from './memory-storage';
 export * from './session-schema';
 export * from './session-store';
 export * from './session-store.token';
+export * from './format/duration';
+export * from './criterion-progress';

@@ -1,0 +1,17 @@
+<section class="progress" aria-label="Criterio" data-testid="criterion-progress">
+  <div class="progress__bar" aria-hidden="true">
+    @for (met of view().segments; track $index) {
+      <span class="progress__segment" [class.progress__segment--met]="met"></span>
+    }
+  </div>
+  <p class="progress__blocks" data-testid="criterion-blocks">{{ view().blocksLine }}</p>
+  @if (view().hintLine; as hint) {
+    <p class="progress__hint" data-testid="criterion-sustain-hint">{{ hint }}</p>
+  }
+  <div data-testid="criterion-pending-notice">
+    <ds-notice tone="warning" heading="Criterio pendiente de confirmar con la matrona">
+      Valores provisionales: {{ criterionText() }}. La decisión de ir al hospital es tuya y de tu
+      matrona.
+    </ds-notice>
+  </div>
+</section>
