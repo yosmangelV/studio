@@ -59,13 +59,13 @@ Línea (solo si el pedido está paid):   pending ──► ordered ──► del
 | `created_at`, `updated_at` | timestamptz | auto | |
 
 ### `product_variants`
-Todo producto tiene al menos una variante. Un producto sin tallas tiene una sola, con `label` null, y la interfaz no muestra el selector.
+Todo producto tiene al menos una variante. Un producto sin tallas tiene una sola variante activa, con `label` null, y la interfaz no muestra el selector.
 
 | Campo | Tipo | Requerido | Notas |
 |---|---|---|---|
 | `id` | uuid | auto | |
 | `product_id` | uuid FK | sí | → `products.id` |
-| `label` | text | no | "12 oz", "M"… Único por producto. Null solo si es la única variante |
+| `label` | text | no | "12 oz", "M"… Único por producto. Null solo si es la única variante **activa**: al añadir tallas, la variante original sin talla puede quedar desactivada con `label` null, o renombrarse si viene en la lista |
 | `price` | numeric(10,2) | sí | > 0. Cada variante tiene su precio (unos guantes de 16 oz cuestan más que unos de 10) |
 | `is_active` | boolean | sí | Default `true` |
 | `position` | int | sí | Orden de las variantes en el selector |

@@ -1,6 +1,6 @@
 # 0005 — Boxing Gym: student accounts by admin invitation
 
-- **Status:** accepted
+- **Status:** accepted; point 3 superseded in part by [0006](0006-boxing-gym-student-accounts-student-only.md) (student accounts carry only `student`)
 - **Recorded:** 2026-11-16
 
 ## Context
