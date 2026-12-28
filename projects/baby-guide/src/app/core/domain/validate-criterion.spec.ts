@@ -44,11 +44,15 @@ describe('validateCriterion', () => {
   });
 
   it('rejects a decimal value', () => {
-    expect(errorsOf({ ...base, minCount: 2.5 })).toEqual([{ code: 'not-integer', field: 'minCount' }]);
+    expect(errorsOf({ ...base, minCount: 2.5 })).toEqual([
+      { code: 'not-integer', field: 'minCount' },
+    ]);
   });
 
   it.each([NaN, Infinity, -Infinity])('treats %s as not an integer', (value) => {
-    expect(errorsOf({ ...base, windowMin: value })).toEqual([{ code: 'not-integer', field: 'windowMin' }]);
+    expect(errorsOf({ ...base, windowMin: value })).toEqual([
+      { code: 'not-integer', field: 'windowMin' },
+    ]);
   });
 
   it('rejects a sustain time that is not a multiple of the window (2/7/120)', () => {
@@ -67,7 +71,11 @@ describe('validateCriterion', () => {
   });
 
   it('never throws on malformed input', () => {
-    const malformed = { minCount: undefined, windowMin: null, sustainMin: 'x' } as unknown as Criterion;
+    const malformed = {
+      minCount: undefined,
+      windowMin: null,
+      sustainMin: 'x',
+    } as unknown as Criterion;
     expect(() => validateCriterion(malformed)).not.toThrow();
     expect(validateCriterion(malformed).ok).toBe(false);
   });
@@ -118,7 +126,9 @@ describe('validateCriterion', () => {
   });
 
   it('rejects negative values as out of range', () => {
-    expect(errorsOf({ ...base, minCount: -1 })).toEqual([{ code: 'out-of-range', field: 'minCount' }]);
+    expect(errorsOf({ ...base, minCount: -1 })).toEqual([
+      { code: 'out-of-range', field: 'minCount' },
+    ]);
   });
 
   it('does not modify the criterion it receives', () => {

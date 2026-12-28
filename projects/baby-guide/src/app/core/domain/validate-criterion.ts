@@ -12,11 +12,17 @@ export type CriterionValidation =
   | { readonly ok: true; readonly value: Criterion }
   | { readonly ok: false; readonly errors: readonly CriterionError[] };
 
-const FIELDS = ['minCount', 'windowMin', 'sustainMin'] as const satisfies readonly (keyof Criterion)[];
+const FIELDS = [
+  'minCount',
+  'windowMin',
+  'sustainMin',
+] as const satisfies readonly (keyof Criterion)[];
 
 /** Reads a field from an unknown input. Anything that is not an object has no fields. */
 function readField(input: unknown, field: keyof Criterion): unknown {
-  return typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[field] : undefined;
+  return typeof input === 'object' && input !== null
+    ? (input as Record<string, unknown>)[field]
+    : undefined;
 }
 
 /** Checks a criterion. Accepts any input, returns every error found, never throws. */
@@ -43,7 +49,12 @@ export function validateCriterion(input: unknown): CriterionValidation {
     errors.push({ code: 'not-multiple-of-window', field: 'sustainMin' });
   }
 
-  if (errors.length > 0 || minCount === undefined || windowMin === undefined || sustainMin === undefined) {
+  if (
+    errors.length > 0 ||
+    minCount === undefined ||
+    windowMin === undefined ||
+    sustainMin === undefined
+  ) {
     return { ok: false, errors };
   }
   return { ok: true, value: { minCount, windowMin, sustainMin } };

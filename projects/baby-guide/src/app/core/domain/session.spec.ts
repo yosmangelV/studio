@@ -3,6 +3,7 @@ import {
   createSession,
   endContraction,
   isValidSession,
+  MAX_ID_LENGTH,
   recordAlert,
   removeContraction,
   SessionResult,
@@ -20,7 +21,10 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-function sessionWith(contractions: Session['contractions'], alertShownAt: number | null = null): Session {
+function sessionWith(
+  contractions: Session['contractions'],
+  alertShownAt: number | null = null,
+): Session {
   return { id: 's1', contractions, alertShownAt };
 }
 
@@ -31,7 +35,9 @@ function expectOk(result: SessionResult): Session {
 
 describe('session reducer', () => {
   const finished = sessionWith(contractionsAt(T0, [0, 5 * MIN]));
-  const inProgress = sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true }));
+  const inProgress = sessionWith(
+    contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true }),
+  );
 
   it('starts and ends a contraction', () => {
     const started = expectOk(startContraction(createSession('s1'), 'a', at(0)));
@@ -41,7 +47,10 @@ describe('session reducer', () => {
   });
 
   it('rejects a second contraction in progress', () => {
-    expect(startContraction(inProgress, 'x', at(9))).toEqual({ ok: false, error: 'contraction-in-progress' });
+    expect(startContraction(inProgress, 'x', at(9))).toEqual({
+      ok: false,
+      error: 'contraction-in-progress',
+    });
   });
 
   it('rejects an end before the start', () => {
@@ -49,7 +58,10 @@ describe('session reducer', () => {
   });
 
   it('rejects an end when nothing is in progress', () => {
-    expect(endContraction(finished, at(20))).toEqual({ ok: false, error: 'no-contraction-in-progress' });
+    expect(endContraction(finished, at(20))).toEqual({
+      ok: false,
+      error: 'no-contraction-in-progress',
+    });
     expect(endContraction(createSession('s1'), at(1))).toEqual({
       ok: false,
       error: 'no-contraction-in-progress',
@@ -57,7 +69,10 @@ describe('session reducer', () => {
   });
 
   it('rejects a start before the previous end', () => {
-    expect(startContraction(finished, 'x', at(5, 10))).toEqual({ ok: false, error: 'start-before-previous' });
+    expect(startContraction(finished, 'x', at(5, 10))).toEqual({
+      ok: false,
+      error: 'start-before-previous',
+    });
   });
 
   it('accepts a start exactly at the previous end', () => {
@@ -77,13 +92,17 @@ describe('session reducer', () => {
   });
 
   it('removeContraction removes by id and fails when missing', () => {
-    expect(expectOk(removeContraction(finished, 'c1')).contractions.map((c) => c.id)).toEqual(['c2']);
+    expect(expectOk(removeContraction(finished, 'c1')).contractions.map((c) => c.id)).toEqual([
+      'c2',
+    ]);
     expect(removeContraction(finished, 'nope')).toEqual({ ok: false, error: 'not-found' });
     expect(removeContraction(createSession('s1'), 'c1')).toEqual({ ok: false, error: 'not-found' });
   });
 
   it('never mutates its input', () => {
-    const frozen = deepFreeze(sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true })));
+    const frozen = deepFreeze(
+      sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true })),
+    );
     const done = deepFreeze(sessionWith(contractionsAt(T0, [0, 5 * MIN])));
     const frozenBefore = structuredClone(frozen);
     const doneBefore = structuredClone(done);
@@ -105,6 +124,14 @@ describe('session reducer', () => {
       expect(startContraction(empty, 'a', bad)).toEqual({ ok: false, error: 'invalid-instant' });
       expect(endContraction(inProgress, bad)).toEqual({ ok: false, error: 'invalid-instant' });
     }
+  });
+
+  it('rejects an id longer than the limit on start and in validation', () => {
+    const tooLong = 'x'.repeat(MAX_ID_LENGTH + 1);
+    expect(startContraction(finished, tooLong, at(20))).toEqual({ ok: false, error: 'invalid-id' });
+    expect(startContraction(finished, 'x'.repeat(MAX_ID_LENGTH), at(20)).ok).toBe(true);
+    expect(isValidSession({ ...finished, id: tooLong })).toBe(false);
+    expect(isValidSession(sessionWith([{ id: tooLong, start: at(0), end: at(1) }]))).toBe(false);
   });
 
   it('rejects an empty or duplicate id on start', () => {
@@ -222,7 +249,9 @@ describe('recordAlert (case F, T-02 part)', () => {
 
   it('keeps the first instant after not-met or a second met', () => {
     const recorded = recordAlert(base, { kind: 'met', since: at(120) });
-    expect(recordAlert(recorded, { kind: 'not-met', blocksMet: 0, blocksNeeded: 12 })).toBe(recorded);
+    expect(recordAlert(recorded, { kind: 'not-met', blocksMet: 0, blocksNeeded: 12 })).toBe(
+      recorded,
+    );
     expect(recordAlert(recorded, { kind: 'met', since: at(150) })).toBe(recorded);
     expect(recorded.alertShownAt).toBe(at(120));
   });
@@ -241,15 +270,37 @@ describe('recordAlert (case F, T-02 part)', () => {
 describe('isValidSession', () => {
   it('accepts valid sessions', () => {
     expect(isValidSession(createSession('s1'))).toBe(true);
-    expect(isValidSession(sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true })))).toBe(true);
+    expect(
+      isValidSession(
+        sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true })),
+      ),
+    ).toBe(true);
   });
 
   it.each([
     ['unordered', contractionsAt(T0, [5 * MIN, 0])],
     ['end before start', [{ id: 'a', start: at(1), end: at(0) }]],
-    ['overlap', [{ id: 'a', start: at(0), end: at(2) }, { id: 'b', start: at(1), end: at(3) }]],
-    ['in progress not last', [{ id: 'a', start: at(0), end: null }, { id: 'b', start: at(1), end: at(2) }]],
-    ['duplicate id', [{ id: 'a', start: at(0), end: at(1) }, { id: 'a', start: at(2), end: at(3) }]],
+    [
+      'overlap',
+      [
+        { id: 'a', start: at(0), end: at(2) },
+        { id: 'b', start: at(1), end: at(3) },
+      ],
+    ],
+    [
+      'in progress not last',
+      [
+        { id: 'a', start: at(0), end: null },
+        { id: 'b', start: at(1), end: at(2) },
+      ],
+    ],
+    [
+      'duplicate id',
+      [
+        { id: 'a', start: at(0), end: at(1) },
+        { id: 'a', start: at(2), end: at(3) },
+      ],
+    ],
     ['NaN start', [{ id: 'a', start: NaN, end: null }]],
   ])('rejects %s', (_name, contractions) => {
     expect(isValidSession(sessionWith(contractions))).toBe(false);
@@ -267,19 +318,34 @@ describe('isValidSession', () => {
 
   it('accepts a start equal to the previous end', () => {
     expect(
-      isValidSession(sessionWith([{ id: 'a', start: at(0), end: at(1) }, { id: 'b', start: at(1), end: null }])),
+      isValidSession(
+        sessionWith([
+          { id: 'a', start: at(0), end: at(1) },
+          { id: 'b', start: at(1), end: null },
+        ]),
+      ),
     ).toBe(true);
   });
 
   it('rejects a duplicate id even when one contraction is in progress', () => {
     expect(
-      isValidSession(sessionWith([{ id: 'a', start: at(0), end: at(1) }, { id: 'a', start: at(2), end: null }])),
+      isValidSession(
+        sessionWith([
+          { id: 'a', start: at(0), end: at(1) },
+          { id: 'a', start: at(2), end: null },
+        ]),
+      ),
     ).toBe(false);
   });
 
   it('rejects an in-progress contraction that starts before the previous end', () => {
     expect(
-      isValidSession(sessionWith([{ id: 'a', start: at(0), end: at(5) }, { id: 'b', start: at(3), end: null }])),
+      isValidSession(
+        sessionWith([
+          { id: 'a', start: at(0), end: at(5) },
+          { id: 'b', start: at(3), end: null },
+        ]),
+      ),
     ).toBe(false);
   });
 
@@ -295,7 +361,10 @@ describe('isValidSession', () => {
   });
 
   it('survives a JSON round trip', () => {
-    const s = sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true }), at(3));
+    const s = sessionWith(
+      contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true }),
+      at(3),
+    );
     expect(isValidSession(JSON.parse(JSON.stringify(s)))).toBe(true);
   });
 

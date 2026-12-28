@@ -26,6 +26,9 @@ export type SessionResult =
  * Every function is pure: it never mutates its input.
  */
 
+/** Longest id accepted for a session or a contraction. */
+export const MAX_ID_LENGTH = 64;
+
 /** Largest time value a JS Date accepts (ms). */
 const MAX_EPOCH_MS = 8.64e15;
 
@@ -41,7 +44,7 @@ const withContractions = (session: Session, contractions: readonly Contraction[]
 });
 
 const hasValidId = (session: Session): boolean =>
-  typeof session.id === 'string' && session.id !== '';
+  typeof session.id === 'string' && session.id !== '' && session.id.length <= MAX_ID_LENGTH;
 
 /**
  * Creates an empty session. Callers pass a non-empty id (the app uses `newId()`);
@@ -61,14 +64,16 @@ export function createSession(id: string): Session {
 export function startContraction(session: Session, id: string, at: EpochMs): SessionResult {
   if (!hasValidId(session)) return fail('invalid-session');
   if (!isEpoch(at)) return fail('invalid-instant');
-  if (typeof id !== 'string' || id === '') return fail('invalid-id');
+  if (typeof id !== 'string' || id === '' || id.length > MAX_ID_LENGTH) return fail('invalid-id');
   if (session.contractions.some((c) => c.id === id)) return fail('duplicate-id');
   const last = session.contractions.at(-1);
   if (last) {
     if (last.end === null) return fail('contraction-in-progress');
     if (at < last.end) return fail('start-before-previous');
   }
-  return succeed(withContractions(session, [...session.contractions, { id, start: at, end: null }]));
+  return succeed(
+    withContractions(session, [...session.contractions, { id, start: at, end: null }]),
+  );
 }
 
 /** Ends the contraction in progress at `at`. Fails with `invalid-instant` for a non-epoch `at`. */
@@ -97,7 +102,12 @@ export function undoLast(session: Session): SessionResult {
 export function removeContraction(session: Session, id: string): SessionResult {
   if (!hasValidId(session)) return fail('invalid-session');
   if (!session.contractions.some((c) => c.id === id)) return fail('not-found');
-  return succeed(withContractions(session, session.contractions.filter((c) => c.id !== id)));
+  return succeed(
+    withContractions(
+      session,
+      session.contractions.filter((c) => c.id !== id),
+    ),
+  );
 }
 
 /**
@@ -105,7 +115,13 @@ export function removeContraction(session: Session, id: string): SessionResult {
  * recorded alert and a valid `since` changes anything; otherwise the same session is returned.
  */
 export function recordAlert(session: Session, status: CriterionStatus): Session {
-  if (!hasValidId(session) || status.kind !== 'met' || session.alertShownAt !== null || !isEpoch(status.since)) return session;
+  if (
+    !hasValidId(session) ||
+    status.kind !== 'met' ||
+    session.alertShownAt !== null ||
+    !isEpoch(status.since)
+  )
+    return session;
   return { ...session, alertShownAt: status.since };
 }
 
@@ -113,7 +129,13 @@ export function recordAlert(session: Session, status: CriterionStatus): Session 
 export function isValidSession(value: unknown): value is Session {
   if (typeof value !== 'object' || value === null) return false;
   const { id, contractions, alertShownAt } = value as Partial<Session>;
-  if (typeof id !== 'string' || id === '' || !Array.isArray(contractions)) return false;
+  if (
+    typeof id !== 'string' ||
+    id === '' ||
+    id.length > MAX_ID_LENGTH ||
+    !Array.isArray(contractions)
+  )
+    return false;
   if (alertShownAt !== null && !isEpoch(alertShownAt)) return false;
 
   const ids = new Set<string>();
@@ -121,7 +143,8 @@ export function isValidSession(value: unknown): value is Session {
   for (let i = 0; i < contractions.length; i++) {
     const c = contractions[i] as Partial<Contraction> | null;
     if (typeof c !== 'object' || c === null) return false;
-    if (typeof c.id !== 'string' || c.id === '' || ids.has(c.id)) return false;
+    if (typeof c.id !== 'string' || c.id === '' || c.id.length > MAX_ID_LENGTH || ids.has(c.id))
+      return false;
     ids.add(c.id);
     if (!isEpoch(c.start)) return false;
     if (previousEnd !== null && c.start < previousEnd) return false;
