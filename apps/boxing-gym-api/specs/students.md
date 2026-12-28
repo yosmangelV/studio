@@ -339,7 +339,7 @@ No se incluyen `id`, `created_at`, `updated_at` ni `auth_user_id`: los pone la b
 ### Pasos
 
 1. Rellenar la hoja a partir de la plantilla y exportarla a CSV. Guardarla en una carpeta local **no sincronizada ni compartida** (nada de carpetas públicas de Drive o Dropbox) y **nunca** dentro del repo.
-2. Probar primero con un archivo de **una sola fila** real.
+2. Si ya existe el proyecto de Supabase de desarrollo, importar allí la plantilla de ejemplo para ver cómo trata el importador las celdas vacías. Después, en producción, probar primero con un archivo de **una sola fila** real.
 3. Supabase > proyecto de producción > **Table Editor** > tabla `students` > **Insert** > **Import data from CSV**. Arrastrar el archivo.
 4. En la vista previa, comprobar que cada cabecera coincide con una columna y que no sobra ninguna. Confirmar la importación.
 5. Si todo va bien, repetir con el archivo completo (sin la fila ya importada).
@@ -454,6 +454,8 @@ Migración y API van en **el mismo PR**: el PR muestra el SQL que el propietario
 
 ### T-03: plantilla CSV e instrucciones de importación
 
+- **Estado:** hecha (2026-12-28). Las 6 filas de la plantilla entran con `COPY` en la base de pruebas local de T-01 y una fila de menor sin tutor se rechaza con `students_guardian_required`. **Pendiente:** probar el importador del Table Editor en el proyecto de Supabase de desarrollo cuando exista (ver `docs/infra/inventario.md`) y anotar aquí cómo trata las celdas vacías.
+
 - **Responsable:** backend-dev (documentación).
 - **Historias:** importación inicial.
 - **Dependencias:** T-01 (la plantilla tiene que pasar la migración).
@@ -483,6 +485,6 @@ El orden inverso (API antes que migración) rompe todas las altas y ediciones: l
 - **Cliente generado (`orval`).** `email` pasa de `string` a `string | null` en `StudentResponse` y `StudentCreate`: rompe la compilación donde se use como `string` (formulario y listado). T-02 regenera los tres archivos de `core/api/` desde la API de T-01; regenerar desde una API antigua deshace el cambio.
 - **Ventana entre migración y despliegue** (ver *Orden de despliegue*). Corta y acotada a editar menores antiguos.
 - **Zona horaria duplicada.** `Europe/Madrid` está en el trigger, en la API y (como fecha local del navegador) en el panel. Por [ADR 0001](../../../docs/decisions/0001-boxing-gym-one-deployment-per-school.md), una escuela en otra zona necesita cambiarla en los tres sitios. La API la lee de un ajuste con valor por defecto `Europe/Madrid`, como `school_timezone` en `app/config.py` (la variable `SCHOOL_TIMEZONE` es opcional, no hace falta definirla). El paquete `tzdata` es dependencia explícita porque la imagen `python:slim` no garantiza la base de zonas horarias. Un desfase de segundos alrededor de medianoche entre la API y la base lo cubre el mapeo de `23514` a 422.
-- **Importador de Supabase.** No está verificado cómo trata las celdas vacías en columnas `numeric` y `boolean`, ni si inserta por lotes (importación parcial). Mitigación: probar con una fila, comprobar antes de reintentar y verificarlo en desarrollo en T-03.
+- **Importador de Supabase.** No está verificado cómo trata las celdas vacías en columnas `numeric` y `boolean`, ni si inserta por lotes (importación parcial). Mitigación: probar primero la plantilla en el proyecto de desarrollo, después una fila real en producción, y comprobar antes de reintentar.
 - **Duplicados sin email.** Sin email no hay clave natural; una reimportación duplica. No se añade una restricción por `(full_name, birth_date)` porque dos personas pueden coincidir; queda la consulta de comprobación.
 - **Para el security-auditor, ya existentes y fuera de esta spec** (el de `search` se cierra en T-01): `system_access` acepta cualquier lista de permisos y el formulario de alumno deja dar `instructor` (lo corrige `student-accounts.md`); `_build_permissions_map` usa la primera página de `list_users()`, así que con más de 50 usuarios los permisos salen vacíos.

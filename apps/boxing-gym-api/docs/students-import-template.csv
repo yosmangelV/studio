@@ -1,0 +1,7 @@
+full_name,email,phone,birth_date,enrollment_date,level,is_active,weight,guardian_name,guardian_phone,guardian_email
+Alumno Ficticio Uno,alumno.uno@example.com,+34600000001,1995-03-10,2023-09-01,intermediate,true,72.5,,,
+Alumna Ficticia Dos,,,2013-06-20,2024-01-15,beginner,true,,Tutora Ficticia Dos,+34600000002,tutora.dos@example.com
+Alumno Ficticio Tres,,,2011-02-03,2024-09-10,beginner,true,,Tutor Ficticio Tres,+34600000003,tutor.tres@example.com
+Alumna Ficticia Cuatro,,,2014-11-30,2024-09-10,beginner,true,,Tutor Ficticio Tres,+34600000003,tutor.tres@example.com
+Alumno Ficticio Cinco,alumno.cinco@example.com,,1988-07-22,2022-02-01,advanced,false,,,,
+Alumna Ficticia Seis,alumna.seis@example.com,+34600000006,2007-04-02,2021-09-15,intermediate,true,58,,,
