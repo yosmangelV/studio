@@ -1,0 +1,62 @@
+<div class="student-picker" data-testid="payments-student-picker">
+  <input
+    class="student-picker__input"
+    [id]="inputId()"
+    type="text"
+    role="combobox"
+    autocomplete="off"
+    aria-autocomplete="list"
+    placeholder="Buscar alumno por nombre…"
+    aria-required="true"
+    #searchInput
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-expanded]="expanded()"
+    [attr.aria-controls]="listboxId()"
+    [attr.aria-activedescendant]="activeOptionId()"
+    [attr.aria-invalid]="invalid()"
+    [value]="query()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+    (focus)="onFocus()"
+    (blur)="onBlur()"
+    data-testid="payments-student-search"
+  />
+
+  <ul
+    class="student-picker__listbox"
+    role="listbox"
+    aria-label="Alumnos"
+    [id]="listboxId()"
+    [hidden]="!expanded()"
+    data-testid="payments-student-options"
+  >
+    @for (row of rows(); track row.id) {
+      <li
+        class="student-picker__option"
+        role="option"
+        [id]="row.optionId"
+        [class.student-picker__option--active]="row.active"
+        [attr.aria-selected]="row.selected"
+        (mousedown)="onOptionMouseDown($event)"
+        (click)="choose(row)"
+        [attr.data-testid]="'payments-student-option-' + row.id"
+      >{{ row.name }}</li>
+    }
+  </ul>
+
+  @if (open() && rows().length === 0 && !loading()) {
+    <p class="student-picker__message" data-testid="payments-student-no-results">
+      {{ emptyMessage() }}
+    </p>
+  }
+
+  @if (open() && truncated()) {
+    <p class="student-picker__hint" data-testid="payments-student-truncated">
+      Hay más alumnos. Escribe para filtrar la lista.
+    </p>
+  }
+
+  <p class="student-picker__sr" role="status" aria-live="polite" data-testid="payments-student-status">
+    {{ status() }}
+  </p>
+</div>

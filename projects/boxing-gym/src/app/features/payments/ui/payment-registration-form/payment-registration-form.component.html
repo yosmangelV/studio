@@ -6,6 +6,9 @@
   novalidate
 >
   <h2 class="payment-registration-form__title">Registrar pago</h2>
+  <p class="payment-registration-form__required-note" id="pay-required-note" data-testid="payments-form-required-note">
+    Todos los campos son obligatorios, salvo las notas de una mensualidad.
+  </p>
 
   <!-- Alumno -->
   <ds-form-field
@@ -14,17 +17,13 @@
     [hasError]="form.controls.student_id.touched && form.controls.student_id.invalid"
     errorMessage="Selecciona un alumno."
   >
-    <select
-      class="payment-registration-form__select"
-      id="pay-student"
-      formControlName="student_id"
-      data-testid="payments-form-student"
-    >
-      <option [ngValue]="null" disabled>Seleccionar alumno…</option>
-      @for (student of students(); track student.id) {
-        <option [ngValue]="student.id">{{ student.full_name }}</option>
-      }
-    </select>
+    <app-student-picker
+      inputId="pay-student"
+      describedBy="pay-required-note"
+      [prefilled]="prefilledStudent()"
+      [invalid]="form.controls.student_id.touched && form.controls.student_id.invalid"
+      (studentSelected)="onStudentSelected($event)"
+    />
   </ds-form-field>
 
   <!-- Tipo de pago -->
@@ -46,6 +45,11 @@
 
   <!-- Período (solo mensualidad) -->
   @if (isMonthlyFee()) {
+    @if (monthlyFeeLabel()) {
+      <p class="payment-registration-form__period-summary" data-testid="payments-form-period-label">
+        {{ monthlyFeeLabel() }}
+      </p>
+    }
     <ds-form-field
       label="Período"
       inputId="pay-period"
@@ -55,10 +59,15 @@
       <input
         class="payment-registration-form__native-input"
         id="pay-period"
+        [attr.aria-invalid]="form.controls.period.touched && form.controls.period.invalid"
         type="month"
+        aria-required="true"
+        pattern="\d{4}-\d{2}"
+        aria-describedby="pay-period-hint pay-required-note"
         formControlName="period"
         data-testid="payments-form-period"
       />
+      <p class="payment-registration-form__hint" id="pay-period-hint" data-testid="payments-form-period-hint">Formato AAAA-MM</p>
     </ds-form-field>
   }
 
@@ -72,7 +81,11 @@
     <input
       class="payment-registration-form__native-input"
       id="pay-amount"
+        [attr.aria-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
+      #amountInput
       type="number"
+      aria-required="true"
+      aria-describedby="pay-required-note"
       min="0.01"
       step="0.01"
       placeholder="0.00"
@@ -91,6 +104,9 @@
     <select
       class="payment-registration-form__select"
       id="pay-method"
+        [attr.aria-invalid]="form.controls.payment_method.touched && form.controls.payment_method.invalid"
+      aria-required="true"
+      aria-describedby="pay-required-note"
       formControlName="payment_method"
       data-testid="payments-form-method"
     >
@@ -111,6 +127,8 @@
     <textarea
       class="payment-registration-form__textarea"
       id="pay-notes"
+        [attr.aria-invalid]="form.controls.notes.touched && form.controls.notes.invalid"
+      [attr.aria-required]="!isMonthlyFee()"
       formControlName="notes"
       [placeholder]="isMonthlyFee() ? 'Opcional…' : 'Descripción del material (obligatorio)'"
       rows="3"
@@ -129,6 +147,7 @@
     <ds-button
       type="submit"
       variant="primary"
+      [loading]="saving()"
       data-testid="payments-form-submit"
     >Guardar pago</ds-button>
   </div>

@@ -67,6 +67,7 @@
   }
 
   &__section-title {
+    margin: 0;
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -152,5 +153,52 @@
     font-size: 0.8125rem;
     color: var(--gym-text-danger);
     font-weight: var(--font-semibold);
+  }
+}
+
+.payment-summary-dashboard {
+  &__totals {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+    margin: 0 0 var(--space-4);
+
+    @media (min-width: 768px) {
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+    }
+  }
+
+  &__total {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+
+    dt {
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+    }
+
+    dd {
+      margin: var(--space-0-5) 0 0;
+      font-size: var(--text-xl);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+    }
+
+    &--main dd {
+      font-size: var(--text-2xl);
+    }
+  }
+
+  &__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

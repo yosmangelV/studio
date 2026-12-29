@@ -1,7 +1,7 @@
 # Spec: Módulo de Pagos (Payments)
 
 **Fase:** 2, MVP  
-**Estado:** `en desarrollo` (T-P1 backend en revisión; T-P2 panel pendiente)  
+**Estado:** `en desarrollo` (T-P1 backend y T-P2 panel en revisión)  
 **Última actualización:** 2026-12-28
 
 ---
@@ -289,6 +289,8 @@ create unique index payments_monthly_unique
 
 - **P2, histórico a gran escala:** la consulta de pagos anteriores del resumen lee todas las filas `monthly_fee` previas y las agrupa en Python (paginación por clave `id`, con tope de seguridad). Con el volumen de un gimnasio basta; si crece, sustituirla por una vista o RPC que devuelva el último periodo pagado por alumno.
 
+- **Trabajo futuro, selector de alumnos:** `GET /students` no tiene filtro `is_active` ni un lookup mínimo; hoy el selector del panel de pagos trae hasta 100 fichas completas y descarta los inactivos en cliente. Conviene un filtro `is_active` y un lookup ligero `{id, full_name}` (con orden por nombre).
+- **Pendiente, E2E:** los recorridos de usuario `UJ-xx` de pagos con Playwright quedan pendientes de T-00.
 - Envío de recordatorios automáticos por email (los 5 días son una regla de negocio registrada, el envío queda para otro módulo)
 - Marcado automático de inactividad vía job programado (se calcula en `GET /payments/summary`, el admin actúa manualmente con `PATCH /students/{id}`)
 - Vista del alumno de sus propios pagos
@@ -302,4 +304,4 @@ create unique index payments_monthly_unique
 Contexto: desde enero de 2027 el admin usa el panel en producción con alumnos importados sin historial de pagos.
 
 - [ ] **T-P1: resumen de pagos listo para enero (backend, este PR).** Fecha de Madrid, mes futuro `pending`, riesgo de inactividad con historial, alumnos con alta posterior, constante `MONTHLY_FEE_DUE_DAY`, orden estable en listados, `payment_id` / `payment_method` / `total_amount` en el resumen, validación UUID (422). Aditivo en el contrato: hay que regenerar el cliente del panel (`npm run generate:api`), aunque no rompe nada.
-- [ ] **T-P2: panel de pagos (frontend, PR posterior).** Selector de alumnos que traiga todos los activos con búsqueda; periodo por defecto igual al mes seleccionado en el resumen; lista de pagos del mes con total y anulación desde ahí; accesibilidad AA.
+- [x] **T-P2: panel de pagos (frontend).** Hecha el 2026-12-28; los E2E `UJ` quedan pendientes de T-00. Selector de alumnos con búsqueda propia (combobox accesible, hasta 100 resultados por búsqueda, solo activos, siempre incluye al alumno prefijado, sin compartir estado con la pantalla de Alumnos); periodo del formulario igual al mes seleccionado en el resumen, visible como "Mensualidad de <mes> de <año>", con mensaje de éxito (alumno y mes) tras guardar; sección Pagados con importe, método, fecha y botón Anular por fila; cabecera con total cobrado y recuento pagados/pendientes/vencidos; meses sin pagar reales (`months_unpaid`) en riesgo de inactividad; el resumen se limpia al cambiar de mes o fallar y se descartan respuestas obsoletas; "Cargar más" acumula; Guardar se desactiva mientras se envía; nombres accesibles por fila. Pendiente: sustituir el `confirm()` nativo cuando haya un diálogo en el design-system.

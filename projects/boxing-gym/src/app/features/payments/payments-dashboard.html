@@ -3,7 +3,7 @@
   <!-- Header -->
   <header class="payments-dashboard__header">
     <div class="payments-dashboard__heading">
-      <h1 class="payments-dashboard__title">Pagos</h1>
+      <h1 class="payments-dashboard__title" tabindex="-1" #title data-testid="payments-title">Pagos</h1>
       <nav class="payments-dashboard__tabs" aria-label="Vistas de pagos">
         <a
           class="payments-dashboard__tab"
@@ -26,17 +26,21 @@
         <input
           class="payments-dashboard__month-input"
           type="month"
+          id="payments-period"
+          pattern="\d{4}-\d{2}"
+          aria-describedby="payments-period-hint"
           [value]="selectedPeriod()"
           (change)="onPeriodChange($event)"
           data-testid="payments-period-input"
           aria-label="Seleccionar mes"
         />
+        <span class="payments-dashboard__hint" id="payments-period-hint" data-testid="payments-period-hint">Formato AAAA-MM</span>
         <ds-button
           variant="primary"
           size="sm"
           [iconLeft]="icons.add"
           data-testid="payments-new-btn"
-          (click)="onShowForm(null)"
+          (click)="onShowForm()"
         >Registrar pago</ds-button>
       }
     </div>
@@ -49,6 +53,15 @@
     </p>
   }
 
+  <!-- Single polite live region: confirmation first, otherwise the month summary -->
+  <div class="payments-dashboard__live" role="status" aria-live="polite" data-testid="payments-live-region">
+    @if (successMessage()) {
+      <p class="payments-dashboard__success" data-testid="payments-success">{{ successMessage() }}</p>
+    } @else if (summaryAnnouncement()) {
+      <p class="payments-dashboard__announcement" data-testid="payments-summary-announcement">{{ summaryAnnouncement() }}</p>
+    }
+  </div>
+
   <!-- Error -->
   @if (paymentsService.error()) {
     <div class="payments-dashboard__error" role="alert" data-testid="payments-error">
@@ -60,8 +73,10 @@
   @if (mode() === 'summary') {
     <app-payment-summary-dashboard
       [summary]="paymentsService.summary()"
-      [loading]="paymentsService.loading()"
+      [loading]="paymentsService.summaryLoading()"
+      [cancellingIds]="paymentsService.cancellingIds()"
       (registerPayment)="onShowForm($event)"
+      (cancelPayment)="onCancelPayment($event)"
       (viewHistory)="onViewHistory($event)"
     />
   }
@@ -70,8 +85,9 @@
   @if (mode() === 'form') {
     <div class="payments-dashboard__form-wrapper">
       <app-payment-registration-form
-        [students]="studentsService.students()"
-        [prefilledStudentId]="prefilledStudentId()"
+        [period]="selectedPeriod()"
+        [prefilledStudent]="prefilledStudent()"
+        [saving]="paymentsService.saving()"
         (save)="onSave($event)"
         (cancel)="onCancel()"
       />
@@ -83,7 +99,8 @@
     <app-student-payment-history
       [payments]="paymentsService.studentPayments()"
       [total]="paymentsService.studentPaymentsTotal()"
-      [loading]="paymentsService.loading()"
+      [loading]="paymentsService.historyLoading()"
+      [cancellingIds]="paymentsService.cancellingIds()"
       [studentName]="selectedStudentName()"
       [currentOffset]="historyOffset()"
       (loadMore)="onLoadMore($event)"

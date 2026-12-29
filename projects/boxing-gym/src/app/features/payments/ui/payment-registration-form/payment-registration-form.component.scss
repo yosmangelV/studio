@@ -11,6 +11,28 @@
     margin: 0 0 0.25rem;
   }
 
+  &__hint {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  &__required-note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  &__period-summary {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-primary-500) 8%, var(--color-surface));
+    color: var(--color-text-primary);
+    font-weight: var(--font-semibold);
+  }
+
   &__fieldset {
     border: none;
     margin: 0;
