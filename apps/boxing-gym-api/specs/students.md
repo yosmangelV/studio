@@ -343,7 +343,7 @@ No se incluyen `id`, `created_at`, `updated_at` ni `auth_user_id`: los pone la b
 ### Pasos
 
 1. Rellenar la hoja a partir de la plantilla y exportarla a CSV. Guardarla en una carpeta local **no sincronizada ni compartida** (nada de carpetas públicas de Drive o Dropbox) y **nunca** dentro del repo.
-2. Si ya existe el proyecto de Supabase de desarrollo, importar allí la plantilla de ejemplo para ver cómo trata el importador las celdas vacías. Después, en producción, probar primero con un archivo de **una sola fila** real.
+2. Si ya existe el proyecto de Supabase de desarrollo, importar allí la plantilla de ejemplo para ver cómo trata el importador las celdas vacías de texto y número. Aparte, importar una copia de la plantilla con una celda de `is_active` vacía, para ver si el importador la rechaza o pone el valor por defecto; la plantilla original no se toca. Después, en producción, probar primero con un archivo de **una sola fila** real.
 3. Supabase > proyecto de producción > **Table Editor** > tabla `students` > **Insert** > **Import data from CSV**. Arrastrar el archivo.
 4. En la vista previa, comprobar que cada cabecera coincide con una columna y que no sobra ninguna. Confirmar la importación.
 5. Si todo va bien, repetir con el archivo completo (sin la fila ya importada).
