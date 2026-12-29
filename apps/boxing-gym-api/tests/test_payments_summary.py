@@ -323,50 +323,103 @@ def test_invalid_period_is_422(client, period):
 
 
 class FakeBuilder:
-    """Mimics postgrest: range() mutates the builder and appends offset/limit."""
+    """Mimics postgrest keyset reads; fails on any offset and logs the id cursor of each request."""
 
     def __init__(self, table: list, log: list, server_cap: int):
         self.table, self.log, self.cap = table, log, server_cap
-        self.params: list[tuple[str, int]] = []
+        self.after = None
+        self.size = None
 
-    def range(self, start, end):
-        self.params += [("offset", start), ("limit", end - start + 1)]
+    def gt(self, column, value):
+        assert column == "id"
+        assert self.after is None, "repeated gt filter"
+        self.after = value
+        return self
+
+    def range(self, *_):
+        raise AssertionError("offset pagination is not allowed")
+
+    def limit(self, size):
+        self.size = size
         return self
 
     def execute(self):
-        offsets = [v for k, v in self.params if k == "offset"]
-        assert len(offsets) == 1, f"repeated offset params: {self.params}"
-        self.log.append(offsets[0])
-        start = offsets[0]
-        limit = [v for k, v in self.params if k == "limit"][0]
-        result = type("R", (), {})()
-        result.data = self.table[start:start + min(limit, self.cap)]
-        return result
+        self.log.append(self.after)
+        rows = [r for r in self.table if self.after is None or r["id"] > self.after]
+        return type("R", (), {"data": rows[: min(self.size, self.cap)]})()
 
 
-def test_fetch_all_builds_a_fresh_builder_per_page():
-    table = [{"id": i} for i in range(1005)]
-    offsets: list[int] = []
-    rows = service._fetch_all(lambda: FakeBuilder(table, offsets, 1000))
+def test_fetch_all_pages_by_keyset_with_a_fresh_builder_per_page():
+    table = [{"id": f"{i:05d}"} for i in range(1005)]
+    cursors: list = []
+    rows = service._fetch_all(lambda: FakeBuilder(table, cursors, 1000))
     assert len(rows) == 1005
-    assert offsets == [0, 1000, 1005]
+    assert cursors == [None, "00999", "01004"]
 
 
 def test_fetch_all_survives_a_server_cap_below_the_page_size():
-    table = [{"id": i} for i in range(250)]
-    offsets: list[int] = []
-    rows = service._fetch_all(lambda: FakeBuilder(table, offsets, 100))
+    table = [{"id": f"{i:05d}"} for i in range(250)]
+    cursors: list = []
+    rows = service._fetch_all(lambda: FakeBuilder(table, cursors, 100))
     assert len(rows) == 250
-    assert offsets == [0, 100, 200, 250]
+    assert cursors == [None, "00099", "00199", "00249"]
 
 
-def test_fetch_all_has_a_safety_limit():
+def test_fetch_all_is_stable_when_rows_are_deleted_between_pages():
+    table = [{"id": f"{i:05d}"} for i in range(30)]
+
+    class Deleting(FakeBuilder):
+        def execute(self):
+            result = super().execute()
+            if self.after is None:
+                del table[0:5]  # rows already read vanish; offset paging would skip 5 rows
+            return result
+
+    rows = service._fetch_all(lambda: Deleting(table, [], 10))
+    assert [r["id"] for r in rows] == [f"{i:05d}" for i in range(30)]
+
+
+def test_fetch_all_has_a_safety_limit_and_one_confirming_request():
+    calls = []
+
     class Endless:
-        def range(self, *_):
+        def gt(self, *_):
+            return self
+
+        def limit(self, *_):
             return self
 
         def execute(self):
-            return type("R", (), {"data": [{"id": 1}]})()
+            calls.append(1)
+            return type("R", (), {"data": [{"id": str(len(calls))}]})()
 
     with pytest.raises(RuntimeError):
         service._fetch_all(lambda: Endless())
+    assert len(calls) == service.MAX_PAGES + 1
+
+
+def test_exactly_max_pages_of_rows_does_not_fail():
+    table = [{"id": f"{i:05d}"} for i in range(service.MAX_PAGES * 10)]
+    assert len(service._fetch_all(lambda: FakeBuilder(table, [], 1000), page_size=10)) == len(table)
+
+
+def test_late_enrollment_month_is_not_counted_as_unpaid(world):
+    world.students = [student("a", "Ana", enrolled="2026-12-10")]
+    world.prior = [fee("a", 2026, 11)]
+    world.today = date(2027, 1, 6)
+    assert service.get_summary("2027-01")["at_risk_of_inactivity"] == []
+
+
+def test_enrollment_before_due_day_counts_its_month(world):
+    world.students = [student("a", "Ana", enrolled="2026-12-03")]
+    world.prior = [fee("a", 2026, 10)]
+    world.today = date(2027, 1, 6)
+    result = service.get_summary("2027-01")
+    # November predates the enrollment: only December and January are owed
+    assert result["at_risk_of_inactivity"][0]["months_unpaid"] == 2
+
+
+def test_payment_year_above_period_range_is_422(client):
+    body = {"student_id": UUID_A, "type": "monthly_fee", "period_year": 2101,
+            "period_month": 1, "amount": 30, "payment_method": "cash"}
+    assert client.post("/payments/", json=body).status_code == 422
