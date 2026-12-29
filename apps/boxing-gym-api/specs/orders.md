@@ -242,7 +242,7 @@ El número 005 lo usa `005_student_guardians.sql` (otro PR). Estas migraciones n
 
 Responsables: `backend-dev` y `frontend-dev`; el `tester` escribe las pruebas de cada tarea y el `security-auditor` revisa todas. Una tarea = un PR. Ningún PR ejecuta nada contra producción: las migraciones las ejecuta el propietario a mano.
 
-**Verificación de una migración** (la piden T-01, T-03 y T-11): en un Postgres local desechable (misma versión mayor que el proyecto de Supabase) con los roles `anon`, `authenticated` y `service_role` y un `auth.users (id uuid primary key)` mínimo, ejecutar 001 a 004 y después la migración nueva **dos veces**. La segunda termina sin error y `pg_dump --schema-only` es idéntico tras la primera y tras la segunda. Las filas de prueba de esa base no salen de ella. El PR copia los comandos y la salida. No se regenera `schema/public.sql` en el PR: lo hace el propietario tras ejecutar la migración.
+**Verificación de una migración** (la piden T-01, T-03 y T-11): en un Postgres local desechable (misma versión mayor que el proyecto de Supabase) con los roles `anon`, `authenticated` y `service_role` y un `auth.users (id uuid primary key)` mínimo, ejecutar 001 a 004, después las migraciones de pedidos de las que depende la tarea (ninguna para T-01; 006 para T-03; 006 y 007 para T-11), y por último la migración nueva **dos veces**. La segunda termina sin error y `pg_dump --schema-only` es idéntico tras la primera y tras la segunda. Las filas de prueba de esa base no salen de ella. El PR copia los comandos y la salida. No se regenera `schema/public.sql` en el PR: lo hace el propietario tras ejecutar la migración.
 
 **Pruebas de API:** pytest con Supabase mockeado (`monkeypatch` del servicio en las pruebas de router, como `tests/test_gym_profile.py`, y de `supabase.table(...)` / `supabase.rpc(...)` en las del servicio, incluida la traducción de `APIError` con `PT404`, `PT409` y `PT422`). `tests/test_router_guards.py` sigue pasando y cada endpoint nuevo tiene una prueba de 403 sin `admin`.
 
@@ -262,9 +262,11 @@ Responsables: `backend-dev` y `frontend-dev`; el `tester` escribe las pruebas de
 - Hoy el script trata el cuerpo de cualquier `$$ ... $$` como escritura, así que bloquearía `pay_order` y `cancel_paid_order`, que escriben `payments` cuando se llaman, no cuando se ejecuta la migración.
 - Criterios:
   - Las sentencias DML dentro del cuerpo de un `create [or replace] function` se permiten; en un bloque `do $$ ... $$`, en SQL de primer nivel y en cualquier otro sitio siguen fallando.
+  - Ninguna función se ejecuta durante la migración: fallan las sentencias de primer nivel que empiezan por `select`, `call`, `perform`, `execute` o `with`, y `create table ... as` y `create materialized view` (que ejecutan su consulta). `create view ... as select` sigue permitido, porque no ejecuta nada al crearse.
+  - Además, el nombre de una función cuyo cuerpo tiene DML solo puede aparecer en su propio `create`, en `grant`, `revoke`, `comment on`, `drop function`, en `create trigger ... execute function` y dentro del cuerpo de otra función. Cualquier otra mención falla (por ejemplo en un `check`, un `default`, un índice de expresión o una vista), porque Postgres puede ejecutarla al crear el objeto o al validar filas existentes.
   - `orders` y `order_items` pasan a la lista de tablas personales.
   - La regla de `app_metadata` / `user_metadata` sigue aplicándose también dentro de las funciones.
-  - Casos nuevos en `tests/test_check_migrations.py`: función que inserta en `payments` pasa; `do` que inserta en `payments` falla; `insert into orders` de primer nivel falla; función que toca `raw_app_meta_data` falla; 001 a 006 siguen pasando.
+  - Casos nuevos en `tests/test_check_migrations.py`: función que inserta en `payments` pasa; `do` que inserta en `payments` falla; `insert into orders` de primer nivel falla; función que toca `raw_app_meta_data` falla; función que borra en `payments` seguida de `select f();` falla; la misma con `call`, `perform` dentro de un `do`, `create table t as select f()` y `alter table ... add check (f(...))` falla; `create view` con un `select` de tablas pasa; 001 a 006 siguen pasando.
 
 **T-03. Migración `007_orders_functions.sql`: funciones RPC** (M)
 - Responsable: `backend-dev`. Dependencias: T-01, T-02. Accesibilidad: no.
