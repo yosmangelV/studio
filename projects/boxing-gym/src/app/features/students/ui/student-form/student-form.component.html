@@ -16,6 +16,7 @@
         placeholder="Juan Pérez"
         testId="students-fullname-input"
         [hasError]="form.controls.full_name.touched && form.controls.full_name.invalid"
+        describedBy="full_name-error"
         formControlName="full_name"
       />
     </ds-form-field>
@@ -32,6 +33,7 @@
         placeholder="juan@ejemplo.com"
         testId="students-email-input"
         [hasError]="form.controls.email.touched && form.controls.email.invalid"
+        describedBy="email-error"
         formControlName="email"
       />
     </ds-form-field>
@@ -40,7 +42,7 @@
       label="Teléfono"
       inputId="phone"
       [hasError]="form.controls.phone.touched && form.controls.phone.invalid"
-      errorMessage="Solo se permiten números, espacios y +."
+      errorMessage="Máximo 20 caracteres."
     >
       <ds-input
         inputId="phone"
@@ -48,10 +50,12 @@
         placeholder="+34 600 000 000"
         testId="students-phone-input"
         [hasError]="form.controls.phone.touched && form.controls.phone.invalid"
+        describedBy="phone-error"
         formControlName="phone"
       />
     </ds-form-field>
 
+    @let birthDateError = form.controls.birth_date.touched && form.controls.birth_date.invalid;
     <ds-form-field
       label="Fecha de nacimiento"
       inputId="birth_date"
@@ -62,8 +66,10 @@
         class="student-form__date-input"
         id="birth_date"
         type="date"
+        [attr.aria-invalid]="birthDateError ? 'true' : null"
+        [attr.aria-describedby]="birthDateError ? 'birth_date-error' : null"
         [attr.min]="minBirthDate"
-        [attr.max]="maxBirthDate"
+        [attr.max]="maxBirthDate()"
         data-testid="students-birthdate-input"
         formControlName="birth_date"
       />
@@ -105,6 +111,7 @@
               autocomplete="off"
               [required]="minor()"
               [hasError]="form.controls.guardian_name.touched && form.controls.guardian_name.invalid"
+              describedBy="guardian_name-error"
               formControlName="guardian_name"
             />
           </ds-form-field>
@@ -113,7 +120,7 @@
             label="Teléfono del tutor"
             inputId="guardian_phone"
             [hasError]="form.controls.guardian_phone.touched && form.controls.guardian_phone.invalid"
-            errorMessage="Obligatorio para menores. Solo números, espacios y +."
+            errorMessage="Obligatorio para menores. Máximo 20 caracteres."
           >
             <ds-input
               inputId="guardian_phone"
@@ -122,6 +129,7 @@
               testId="students-guardian-phone-input"
               [required]="minor()"
               [hasError]="form.controls.guardian_phone.touched && form.controls.guardian_phone.invalid"
+              describedBy="guardian_phone-error"
               formControlName="guardian_phone"
             />
           </ds-form-field>
@@ -138,6 +146,7 @@
               testId="students-guardian-email-input"
               [required]="minor()"
               [hasError]="form.controls.guardian_email.touched && form.controls.guardian_email.invalid"
+              describedBy="guardian_email-error"
               formControlName="guardian_email"
             />
           </ds-form-field>
@@ -145,6 +154,7 @@
       </fieldset>
     }
 
+    @let enrollmentDateError = form.controls.enrollment_date.touched && form.controls.enrollment_date.invalid;
     <ds-form-field
       label="Fecha de inscripción"
       inputId="enrollment_date"
@@ -155,11 +165,14 @@
         class="student-form__date-input"
         id="enrollment_date"
         type="date"
+        [attr.aria-invalid]="enrollmentDateError ? 'true' : null"
+        [attr.aria-describedby]="enrollmentDateError ? 'enrollment_date-error' : null"
         data-testid="students-enrollmentdate-input"
         formControlName="enrollment_date"
       />
     </ds-form-field>
 
+    @let levelError = form.controls.level.touched && form.controls.level.invalid;
     <ds-form-field
       label="Nivel"
       inputId="level"
@@ -169,6 +182,8 @@
       <select
         class="student-form__select"
         id="level"
+        [attr.aria-invalid]="levelError ? 'true' : null"
+        [attr.aria-describedby]="levelError ? 'level-error' : null"
         data-testid="students-level-select"
         formControlName="level"
       >
@@ -191,6 +206,7 @@
         placeholder="70"
         testId="students-weight-input"
         [hasError]="form.controls.weight.touched && form.controls.weight.invalid"
+        describedBy="weight-error"
         formControlName="weight"
       />
     </ds-form-field>

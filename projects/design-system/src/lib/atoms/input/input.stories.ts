@@ -15,6 +15,7 @@ const meta: Meta<InputComponent> = {
     placeholder: 'Escribe algo...',
     autocomplete: 'off',
     hasError: false,
+    describedBy: '',
   },
   argTypes: {
     type: {
@@ -34,7 +35,8 @@ export const WithPlaceholder: Story = {
 };
 
 export const Invalid: Story = {
-  args: { hasError: true, placeholder: 'Valor inválido' },
+  // `hasError` also sets aria-invalid; `describedBy` links the error message (id `<inputId>-error` in ds-form-field).
+  args: { hasError: true, describedBy: 'demo-input-error', placeholder: 'Valor inválido' },
 };
 
 export const Required: Story = {

@@ -3,11 +3,22 @@ export const ADULT_AGE = 18;
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Local calendar day as `YYYY-MM-DD`, not UTC, so the minor check flips at local midnight. */
-export function toIsoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+/** Time zone of the gym and of the API: "today" and ages are always computed on this calendar. */
+export const SPAIN_TIME_ZONE = 'Europe/Madrid';
+
+const spainDateFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: SPAIN_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Calendar day in Europe/Madrid as `YYYY-MM-DD`, independent of the device time zone. */
+export function todayInSpain(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    spainDateFormat.formatToParts(now).map(({ type, value }) => [type, value]),
+  );
+  return `${parts['year']}-${parts['month']}-${parts['day']}`;
 }
 
 /**

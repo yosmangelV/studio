@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/angular';
+import { fireEvent, render, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { StudentLevel, StudentResponse } from '../../../../core/api/students.service';
-import { toIsoDate } from '../../domain/age';
+import { todayInSpain } from '../../domain/age';
 import { StudentFormComponent, StudentFormPayload } from './student-form.component';
 
 const mockStudent: StudentResponse = {
@@ -20,7 +20,7 @@ const mockStudent: StudentResponse = {
 function yearsAgo(years: number): string {
   const d = new Date();
   d.setFullYear(d.getFullYear() - years);
-  return toIsoDate(d);
+  return todayInSpain(d);
 }
 
 const MINOR_BIRTH = yearsAgo(12);
@@ -41,6 +41,12 @@ async function fillBase(birth: string): Promise<void> {
   fireEvent.input(screen.getByTestId('students-birthdate-input'), { target: { value: birth } });
   fireEvent.input(screen.getByTestId('students-enrollmentdate-input'), { target: { value: '2024-06-01' } });
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Nivel' }), 'Principiante');
+}
+
+async function fillGuardian(): Promise<void> {
+  await userEvent.type(screen.getByTestId('students-guardian-name-input'), 'Tutor Prueba');
+  await userEvent.type(screen.getByTestId('students-guardian-phone-input'), '+34600000001');
+  await userEvent.type(screen.getByTestId('students-guardian-email-input'), 'tutor@example.com');
 }
 
 describe('StudentFormComponent', () => {
@@ -110,15 +116,94 @@ describe('StudentFormComponent', () => {
       componentOutputs: { save: { emit: saveSpy } as unknown as never },
     });
     await fillBase(birth);
-    await userEvent.click(screen.getByTestId('students-submit-button'));
+    // A future date makes the student a minor: complete the guardian so only the date is invalid.
+    if (screen.queryByTestId('students-guardian-fieldset')) await fillGuardian();
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
     expect(saveSpy).not.toHaveBeenCalled();
+    fireEvent.blur(screen.getByTestId('students-birthdate-input'));
+    expect(screen.getByTestId('students-birthdate-input')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('links the invalid birth date to its error message', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    const birth = screen.getByTestId('students-birthdate-input');
+    expect(birth).not.toHaveAttribute('aria-invalid');
+    fireEvent.input(birth, { target: { value: '1899-12-31' } });
+    fireEvent.blur(birth);
+    expect(birth).toHaveAttribute('aria-invalid', 'true');
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveAttribute('id', birth.getAttribute('aria-describedby'));
+  });
+
+  it('flags an invalid email on the native input with aria-invalid', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    const email = screen.getByTestId('students-email-input');
+    await userEvent.type(email, 'not-an-email');
+    await userEvent.tab();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-describedby', 'email-error');
+  });
+
+  it('moves focus to the first invalid control when submitting an invalid form', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    fireEvent.submit(screen.getByTestId('students-form'));
+    await waitFor(() => expect(screen.getByTestId('students-fullname-input')).toHaveFocus());
+    expect(screen.getByTestId('students-fullname-input')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('links the level select to its error only once it shows one', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    const level = screen.getByTestId('students-level-select');
+    expect(level).not.toHaveAttribute('aria-invalid');
+    expect(level).not.toHaveAttribute('aria-describedby');
+    fireEvent.blur(level);
+    expect(level).toHaveAttribute('aria-invalid', 'true');
+    expect(level).toHaveAttribute('aria-describedby', 'level-error');
+  });
+
+  it('rejects a blank full name and ignores a blank email', async () => {
+    const saveSpy = vi.fn();
+    await render(StudentFormComponent, {
+      componentInputs: { student: null },
+      componentOutputs: { save: { emit: saveSpy } as unknown as never },
+    });
+    await fillBase(ADULT_BIRTH);
+    const submit = screen.getByRole('button', { name: /guardar/i });
+    const name = screen.getByTestId('students-fullname-input');
+    await userEvent.clear(name);
+    await userEvent.type(name, '   ');
+    expect(submit).toBeDisabled();
+    await userEvent.type(name, 'Ana');
+    await userEvent.type(screen.getByTestId('students-email-input'), '   ');
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    expect(saveSpy.mock.calls[0][0].email).toBeUndefined();
+  });
+
+  it('accepts a phone with hyphens and punctuation, as the API does', async () => {
+    const saveSpy = vi.fn();
+    await render(StudentFormComponent, {
+      componentInputs: { student: null },
+      componentOutputs: { save: { emit: saveSpy } as unknown as never },
+    });
+    await fillBase(ADULT_BIRTH);
+    await userEvent.type(screen.getByTestId('students-phone-input'), '+34 600-000-001');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ phone: '+34 600-000-001' }));
+  });
+
+  it('rejects a phone longer than 20 characters', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    await fillBase(ADULT_BIRTH);
+    await userEvent.type(screen.getByTestId('students-phone-input'), '1'.repeat(21));
+    expect(screen.getByRole('button', { name: /guardar/i })).toBeDisabled();
   });
 
   it('bounds the birth date input from 1900 to today', async () => {
     await render(StudentFormComponent, { componentInputs: { student: null } });
     const input = screen.getByTestId('students-birthdate-input');
     expect(input).toHaveAttribute('min', '1900-01-01');
-    expect(input).toHaveAttribute('max', toIsoDate(new Date()));
+    expect(input).toHaveAttribute('max', todayInSpain());
   });
 
   it('emits save with correct payload on valid submit', async () => {
@@ -269,6 +354,90 @@ describe('StudentFormComponent guardian block', () => {
     expect(payload.guardian_email).toBe('tutor@example.com');
     expect(payload.email).toBeUndefined();
     expect(payload.system_access).toBeUndefined();
+  });
+
+  it('rejects guardian values that are blank or too short once trimmed', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    await fillBase(MINOR_BIRTH);
+    await fillGuardian();
+    const submit = screen.getByRole('button', { name: /guardar/i });
+    expect(submit).toBeEnabled();
+
+    const name = screen.getByTestId('students-guardian-name-input');
+    await userEvent.clear(name);
+    await userEvent.type(name, '   ');
+    expect(submit).toBeDisabled();
+    await userEvent.clear(name);
+    await userEvent.type(name, ' A');
+    expect(submit).toBeDisabled();
+    await userEvent.type(name, 'na');
+    expect(submit).toBeEnabled();
+
+    const phone = screen.getByTestId('students-guardian-phone-input');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '   ');
+    expect(submit).toBeDisabled();
+  });
+
+  it('accepts a guardian phone with hyphens', async () => {
+    const saveSpy = vi.fn();
+    await render(StudentFormComponent, {
+      componentInputs: { student: null },
+      componentOutputs: { save: { emit: saveSpy } as unknown as never },
+    });
+    await fillBase(MINOR_BIRTH);
+    await fillGuardian();
+    const phone = screen.getByTestId('students-guardian-phone-input');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '+34 600-000-001');
+    await userEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ guardian_phone: '+34 600-000-001' }));
+  });
+
+  it('keeps the minor check and the date limit on the Madrid day, refreshed while the form is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 23:30 UTC on 28 Dec is already 29 Dec in Madrid.
+      vi.setSystemTime(new Date('2026-12-28T23:30:00Z'));
+      const { fixture } = await render(StudentFormComponent, { componentInputs: { student: null } });
+      const birth = screen.getByTestId('students-birthdate-input');
+      expect(birth).toHaveAttribute('max', '2026-12-29');
+
+      // Born 18 years ago on the Madrid day: already an adult, so no guardian block.
+      fireEvent.input(birth, { target: { value: '2008-12-29' } });
+      expect(screen.queryByTestId('students-guardian-fieldset')).not.toBeInTheDocument();
+
+      // The clock moves to the next Madrid day while the form stays open.
+      vi.setSystemTime(new Date('2026-12-29T23:30:00Z'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      fixture.detectChanges();
+      expect(birth).toHaveAttribute('max', '2026-12-30');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the guardian requirement on the first submit after midnight, without waiting for the timer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+      const saveSpy = vi.fn();
+      await render(StudentFormComponent, {
+        componentInputs: { student: null },
+        componentOutputs: { save: { emit: saveSpy } as unknown as never },
+      });
+      // Turns 18 on 29 Dec: a minor today (28 Dec), so the guardian is required and missing.
+      await fillBase('2008-12-29');
+      expect(screen.getByTestId('students-guardian-name-input')).toBeRequired();
+
+      vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+      fireEvent.submit(screen.getByTestId('students-form'));
+
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+      expect(saveSpy.mock.calls[0][0].guardian_name).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not require the guardian for an adult and sends none on create', async () => {

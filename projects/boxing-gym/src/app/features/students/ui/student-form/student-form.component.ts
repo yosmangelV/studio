@@ -2,17 +2,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
   untracked,
+  afterNextRender,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
+  FormControl,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -24,22 +29,40 @@ import {
   StudentLevel,
   StudentResponse,
 } from '../../../../core/api/students.service';
-import { isMinor, toIsoDate } from '../../domain/age';
+import { isMinor, todayInSpain } from '../../domain/age';
 
 export type StudentFormPayload = StudentCreate;
 
-const PHONE_PATTERN = /^\+?[0-9\s]*$/;
-const GUARDIAN_NAME_VALIDATORS: ValidatorFn[] = [Validators.minLength(2), Validators.maxLength(100)];
-const GUARDIAN_PHONE_VALIDATORS: ValidatorFn[] = [Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)];
-const GUARDIAN_EMAIL_VALIDATORS: ValidatorFn[] = [Validators.email, Validators.maxLength(254)];
+/** The API only limits the phone length (20), so punctuation such as "+34 600-000-001" is valid. */
+const PHONE_MAX_LENGTH = 20;
 const MIN_BIRTH_DATE = '1900-01-01';
+/** How often the "today" signal is refreshed, so a form left open past midnight stays correct. */
+const TODAY_REFRESH_MS = 60_000;
 
-/** Rejects birth dates before 1900 or in the future (ISO dates compare lexicographically). */
-const birthDateRange: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value: unknown = control.value;
-  if (typeof value !== 'string' || value === '') return null;
-  return value < MIN_BIRTH_DATE || value > toIsoDate(new Date()) ? { birthDateRange: true } : null;
-};
+/** Runs `validator` on the trimmed value, like the API, which strips these fields before validating. */
+function onTrimmed(validator: ValidatorFn): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null =>
+    validator(new FormControl(typeof control.value === 'string' ? control.value.trim() : control.value));
+}
+
+const TRIMMED_REQUIRED = onTrimmed(Validators.required);
+const PHONE_VALIDATORS: ValidatorFn[] = [onTrimmed(Validators.maxLength(PHONE_MAX_LENGTH))];
+const GUARDIAN_NAME_VALIDATORS: ValidatorFn[] = [
+  onTrimmed(Validators.minLength(2)),
+  onTrimmed(Validators.maxLength(100)),
+];
+const GUARDIAN_PHONE_VALIDATORS: ValidatorFn[] = PHONE_VALIDATORS;
+const EMAIL_VALIDATORS: ValidatorFn[] = [onTrimmed(Validators.email), onTrimmed(Validators.maxLength(254))];
+const GUARDIAN_EMAIL_VALIDATORS = EMAIL_VALIDATORS;
+
+/** Rejects birth dates before 1900 or after `today` (ISO dates compare lexicographically). */
+function birthDateRange(today: () => string): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const value: unknown = control.value;
+    if (typeof value !== 'string' || value === '') return null;
+    return value < MIN_BIRTH_DATE || value > today() ? { birthDateRange: true } : null;
+  };
+}
 
 @Component({
   selector: 'app-student-form',
@@ -51,6 +74,12 @@ const birthDateRange: ValidatorFn = (control: AbstractControl): ValidationErrors
 })
 export class StudentFormComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Today in Europe/Madrid; refreshed every minute and on submit so it never goes stale. */
+  private readonly today = signal(todayInSpain());
 
   readonly student = input<StudentResponse | null>(null);
   readonly isCreating = computed(() => this.student() === null);
@@ -60,7 +89,7 @@ export class StudentFormComponent {
 
   /** Bounds of the birth date input, mirroring the API (1900-01-01 up to today). */
   readonly minBirthDate = MIN_BIRTH_DATE;
-  readonly maxBirthDate = toIsoDate(new Date());
+  readonly maxBirthDate = this.today.asReadonly();
 
   readonly levels: StudentLevel[] = ['beginner', 'intermediate', 'advanced'];
   readonly levelLabels: Record<StudentLevel, string> = {
@@ -70,10 +99,10 @@ export class StudentFormComponent {
   };
 
   readonly form = this.fb.group({
-    full_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-    email: ['', [Validators.email, Validators.maxLength(254)]],
-    phone: ['', [Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)]],
-    birth_date: ['', [Validators.required, birthDateRange]],
+    full_name: ['', [TRIMMED_REQUIRED, onTrimmed(Validators.minLength(2)), onTrimmed(Validators.maxLength(100))]],
+    email: ['', EMAIL_VALIDATORS],
+    phone: ['', PHONE_VALIDATORS],
+    birth_date: ['', [Validators.required, birthDateRange(() => this.today())]],
     enrollment_date: ['', Validators.required],
     // null = no level chosen yet; reset() also leaves it null, matching the prompt option.
     level: this.fb.control<StudentLevel | null>(null, Validators.required),
@@ -95,8 +124,8 @@ export class StudentFormComponent {
     initialValue: this.form.controls.email.value,
   });
 
-  /** The student is under 18 today (local date), so the guardian is mandatory. */
-  readonly minor = computed(() => isMinor(this.birthDate(), toIsoDate(new Date())));
+  /** The student is under 18 today (Madrid date), so the guardian is mandatory. */
+  readonly minor = computed(() => isMinor(this.birthDate(), this.today()));
   /** An existing record may carry guardian data so the admin can clear it once the student is 18. */
   private readonly hasGuardianData = computed(() => {
     const s = this.student();
@@ -113,6 +142,9 @@ export class StudentFormComponent {
   readonly hasEmail = computed(() => (this.email() ?? '').trim().length > 0);
 
   constructor() {
+    const timer = setInterval(() => this.refreshToday(), TODAY_REFRESH_MS);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+
     effect(() => {
       const s = this.student();
       if (s) {
@@ -150,28 +182,8 @@ export class StudentFormComponent {
       this.guardianWasShown = show;
     });
 
-    // Guardian fields are required only while the student is a minor; a hidden block is
-    // disabled so a stale value in it can never block the save.
-    effect(() => {
-      const required = this.minor();
-      const show = this.showGuardian();
-      const { guardian_name, guardian_phone, guardian_email } = this.form.controls;
-      const guardianFields = [
-        { control: guardian_name, validators: GUARDIAN_NAME_VALIDATORS },
-        { control: guardian_phone, validators: GUARDIAN_PHONE_VALIDATORS },
-        { control: guardian_email, validators: GUARDIAN_EMAIL_VALIDATORS },
-      ];
-      for (const { control, validators } of guardianFields) {
-        if (show) {
-          control.enable({ emitEvent: false });
-        } else {
-          control.reset('', { emitEvent: false });
-          control.disable({ emitEvent: false });
-        }
-        control.setValidators(required ? [Validators.required, ...validators] : validators);
-        control.updateValueAndValidity({ emitEvent: false });
-      }
-    });
+    // Guardian rules follow the minor check (a signal): re-applied whenever it changes.
+    effect(() => this.applyGuardianRules());
 
     // System access needs an email: without one the permissions are cleared and disabled.
     effect(() => {
@@ -185,9 +197,56 @@ export class StudentFormComponent {
     });
   }
 
+  /**
+   * Guardian fields are required only while the student is a minor; a hidden block is
+   * disabled so a stale value in it can never block the save. Reads signals, so it can run
+   * inside an effect and also synchronously (see `refreshToday`).
+   */
+  private applyGuardianRules(): void {
+    const required = this.minor();
+    const show = this.showGuardian();
+    const { guardian_name, guardian_phone, guardian_email } = this.form.controls;
+    const guardianFields = [
+      { control: guardian_name, validators: GUARDIAN_NAME_VALIDATORS },
+      { control: guardian_phone, validators: GUARDIAN_PHONE_VALIDATORS },
+      { control: guardian_email, validators: GUARDIAN_EMAIL_VALIDATORS },
+    ];
+    for (const { control, validators } of guardianFields) {
+      if (show) {
+        control.enable({ emitEvent: false });
+      } else {
+        control.reset('', { emitEvent: false });
+        control.disable({ emitEvent: false });
+      }
+      control.setValidators(required ? [TRIMMED_REQUIRED, ...validators] : validators);
+      control.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  /** Recomputes "today" and re-validates the birth date against it. */
+  private refreshToday(): void {
+    const today = todayInSpain();
+    if (today === this.today()) return;
+    this.today.set(today);
+    this.form.controls.birth_date.updateValueAndValidity({ emitEvent: false });
+    this.applyGuardianRules();
+  }
+
+  /** Moves focus to the first control that shows an error, once the error state is rendered. */
+  private focusFirstInvalid(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   protected onSubmit(): void {
+    this.refreshToday();
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      this.focusFirstInvalid();
+      return;
+    }
 
     const raw = this.form.getRawValue();
     const creating = this.isCreating();

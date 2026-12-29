@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 @Component({
   selector: 'ds-form-field',
@@ -13,4 +13,9 @@ export class FormFieldComponent {
   readonly hasError     = input<boolean>(false);
   readonly errorMessage = input<string>('');
   readonly hint         = input<string>('');
+
+  /** Stable id of the error message; point the control's aria-describedby at it. */
+  readonly errorId = computed(() => `${this.inputId()}-error`);
+  /** Stable id of the hint, for callers that want to reference it. */
+  readonly hintId = computed(() => `${this.inputId()}-hint`);
 }

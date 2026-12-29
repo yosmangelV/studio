@@ -32,9 +32,14 @@ export class InputComponent implements ControlValueAccessor {
   readonly hasError     = input<boolean>(false);
   readonly testId       = input<string>('');
   readonly required     = input<boolean>(false);
+  /** Id of the error message (ds-form-field exposes `<inputId>-error`); applied only while `hasError` is true. */
+  readonly describedBy  = input<string>('');
 
   protected readonly value    = signal('');
   protected readonly disabled = signal(false);
+
+  protected readonly ariaInvalid     = computed(() => (this.hasError() ? 'true' : null));
+  protected readonly ariaDescribedBy = computed(() => (this.hasError() && this.describedBy() ? this.describedBy() : null));
 
   protected readonly inputClasses = computed(() => {
     const parts = ['input'];
