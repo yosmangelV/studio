@@ -10,7 +10,14 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { ButtonComponent, FormFieldComponent, InputComponent } from 'design-system';
 import {
   StudentCreate,
@@ -25,6 +32,14 @@ const PHONE_PATTERN = /^\+?[0-9\s]*$/;
 const GUARDIAN_NAME_VALIDATORS: ValidatorFn[] = [Validators.minLength(2), Validators.maxLength(100)];
 const GUARDIAN_PHONE_VALIDATORS: ValidatorFn[] = [Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)];
 const GUARDIAN_EMAIL_VALIDATORS: ValidatorFn[] = [Validators.email, Validators.maxLength(254)];
+const MIN_BIRTH_DATE = '1900-01-01';
+
+/** Rejects birth dates before 1900 or in the future (ISO dates compare lexicographically). */
+const birthDateRange: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const value: unknown = control.value;
+  if (typeof value !== 'string' || value === '') return null;
+  return value < MIN_BIRTH_DATE || value > toIsoDate(new Date()) ? { birthDateRange: true } : null;
+};
 
 @Component({
   selector: 'app-student-form',
@@ -43,6 +58,10 @@ export class StudentFormComponent {
   readonly save = output<StudentFormPayload>();
   readonly cancel = output<void>();
 
+  /** Bounds of the birth date input, mirroring the API (1900-01-01 up to today). */
+  readonly minBirthDate = MIN_BIRTH_DATE;
+  readonly maxBirthDate = toIsoDate(new Date());
+
   readonly levels: StudentLevel[] = ['beginner', 'intermediate', 'advanced'];
   readonly levelLabels: Record<StudentLevel, string> = {
     beginner: 'Principiante',
@@ -54,7 +73,7 @@ export class StudentFormComponent {
     full_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     email: ['', [Validators.email, Validators.maxLength(254)]],
     phone: ['', [Validators.maxLength(20), Validators.pattern(PHONE_PATTERN)]],
-    birth_date: ['', Validators.required],
+    birth_date: ['', [Validators.required, birthDateRange]],
     enrollment_date: ['', Validators.required],
     // null = no level chosen yet; reset() also leaves it null, matching the prompt option.
     level: this.fb.control<StudentLevel | null>(null, Validators.required),

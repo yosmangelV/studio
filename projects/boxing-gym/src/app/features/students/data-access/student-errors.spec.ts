@@ -22,6 +22,7 @@ describe('studentErrorMessage', () => {
       'Student has system access; email cannot be changed',
       'Could not create system user',
       'Could not update system user',
+      'Student changed during the request; reload and try again',
       'Student has payments; deactivate instead',
     ]);
   });

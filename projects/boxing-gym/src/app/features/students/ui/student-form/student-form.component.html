@@ -56,12 +56,14 @@
       label="Fecha de nacimiento"
       inputId="birth_date"
       [hasError]="form.controls.birth_date.touched && form.controls.birth_date.invalid"
-      errorMessage="Campo obligatorio."
+      errorMessage="Indica una fecha de nacimiento válida, entre 1900 y hoy."
     >
       <input
         class="student-form__date-input"
         id="birth_date"
         type="date"
+        [attr.min]="minBirthDate"
+        [attr.max]="maxBirthDate"
         data-testid="students-birthdate-input"
         formControlName="birth_date"
       />

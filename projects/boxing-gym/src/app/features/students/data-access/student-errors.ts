@@ -19,6 +19,8 @@ export const STUDENT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'No se pudo crear el acceso a la app. Inténtalo de nuevo en unos minutos.',
   'Could not update system user':
     'No se pudo actualizar el acceso a la app. Inténtalo de nuevo en unos minutos.',
+  'Student changed during the request; reload and try again':
+    'La ficha cambió mientras guardabas. Recarga y vuelve a intentarlo.',
   'Student has payments; deactivate instead':
     'El alumno tiene pagos registrados: desactívalo en lugar de eliminarlo.',
 };

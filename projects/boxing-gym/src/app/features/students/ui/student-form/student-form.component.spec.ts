@@ -100,6 +100,27 @@ describe('StudentFormComponent', () => {
     expect(saveSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['before 1900', '1899-12-31'],
+    ['in the future', yearsAgo(-1)],
+  ])('does not emit save when the birth date is %s', async (_label, birth) => {
+    const saveSpy = vi.fn();
+    await render(StudentFormComponent, {
+      componentInputs: { student: null },
+      componentOutputs: { save: { emit: saveSpy } as unknown as never },
+    });
+    await fillBase(birth);
+    await userEvent.click(screen.getByTestId('students-submit-button'));
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('bounds the birth date input from 1900 to today', async () => {
+    await render(StudentFormComponent, { componentInputs: { student: null } });
+    const input = screen.getByTestId('students-birthdate-input');
+    expect(input).toHaveAttribute('min', '1900-01-01');
+    expect(input).toHaveAttribute('max', toIsoDate(new Date()));
+  });
+
   it('emits save with correct payload on valid submit', async () => {
     const saveSpy = vi.fn();
     await render(StudentFormComponent, {
