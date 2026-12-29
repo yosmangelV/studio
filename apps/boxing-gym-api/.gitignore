@@ -35,3 +35,10 @@ dist/
 build/
 *.egg-info/
 boxing-gym.code-workspace
+
+# Student data never enters the repo (see specs/students.md, "Importación inicial desde CSV").
+# Only the fictional template is tracked.
+*.csv
+*.xlsx
+*.dump
+!docs/students-import-template.csv
