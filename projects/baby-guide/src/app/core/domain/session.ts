@@ -9,7 +9,8 @@ export type SessionErrorCode =
   | 'empty'
   | 'invalid-instant'
   | 'invalid-id'
-  | 'duplicate-id';
+  | 'duplicate-id'
+  | 'invalid-session';
 
 export type SessionResult =
   | { readonly ok: true; readonly session: Session }
@@ -39,6 +40,14 @@ const withContractions = (session: Session, contractions: readonly Contraction[]
   contractions,
 });
 
+const hasValidId = (session: Session): boolean =>
+  typeof session.id === 'string' && session.id !== '';
+
+/**
+ * Creates an empty session. Callers pass a non-empty id (the app uses `newId()`);
+ * every reducer below rejects a session with an empty id with `invalid-session`,
+ * so an invalid session can never be extended (and `isValidSession` rejects it on save).
+ */
 export function createSession(id: string): Session {
   return { id, contractions: [], alertShownAt: null };
 }
@@ -50,6 +59,7 @@ export function createSession(id: string): Session {
  * if `at` precedes the previous end.
  */
 export function startContraction(session: Session, id: string, at: EpochMs): SessionResult {
+  if (!hasValidId(session)) return fail('invalid-session');
   if (!isEpoch(at)) return fail('invalid-instant');
   if (typeof id !== 'string' || id === '') return fail('invalid-id');
   if (session.contractions.some((c) => c.id === id)) return fail('duplicate-id');
@@ -63,6 +73,7 @@ export function startContraction(session: Session, id: string, at: EpochMs): Ses
 
 /** Ends the contraction in progress at `at`. Fails with `invalid-instant` for a non-epoch `at`. */
 export function endContraction(session: Session, at: EpochMs): SessionResult {
+  if (!hasValidId(session)) return fail('invalid-session');
   if (!isEpoch(at)) return fail('invalid-instant');
   const last = session.contractions.at(-1);
   if (!last || last.end !== null) return fail('no-contraction-in-progress');
@@ -77,12 +88,14 @@ export function endContraction(session: Session, at: EpochMs): SessionResult {
  * (a mistaken tap is undone either way). Fails with `empty` when there is none.
  */
 export function undoLast(session: Session): SessionResult {
+  if (!hasValidId(session)) return fail('invalid-session');
   if (session.contractions.length === 0) return fail('empty');
   return succeed(withContractions(session, session.contractions.slice(0, -1)));
 }
 
 /** Removes the contraction with the given id. Removing from any position keeps the invariants. */
 export function removeContraction(session: Session, id: string): SessionResult {
+  if (!hasValidId(session)) return fail('invalid-session');
   if (!session.contractions.some((c) => c.id === id)) return fail('not-found');
   return succeed(withContractions(session, session.contractions.filter((c) => c.id !== id)));
 }
@@ -92,7 +105,7 @@ export function removeContraction(session: Session, id: string): SessionResult {
  * recorded alert and a valid `since` changes anything; otherwise the same session is returned.
  */
 export function recordAlert(session: Session, status: CriterionStatus): Session {
-  if (status.kind !== 'met' || session.alertShownAt !== null || !isEpoch(status.since)) return session;
+  if (!hasValidId(session) || status.kind !== 'met' || session.alertShownAt !== null || !isEpoch(status.since)) return session;
   return { ...session, alertShownAt: status.since };
 }
 

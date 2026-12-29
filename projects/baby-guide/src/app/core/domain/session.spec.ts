@@ -10,7 +10,7 @@ import {
   undoLast,
 } from './session';
 import { at, contractionsAt, MIN, T0 } from './testing/fixtures';
-import { Session } from './types';
+import { CriterionStatus, Session } from './types';
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -305,5 +305,24 @@ describe('isValidSession', () => {
     expect(isValidSession(sessionWith([{ id: 'a', start: at(0) + 0.5, end: null }]))).toBe(false);
     expect(isValidSession(sessionWith([], 1e300))).toBe(false);
     expect(isValidSession(sessionWith([], T0 + 0.5))).toBe(false);
+  });
+
+  describe('session with an empty id', () => {
+    const invalid = createSession('');
+
+    it('is rejected by every reducer with invalid-session', () => {
+      expect(startContraction(invalid, 'a', 0)).toEqual({ ok: false, error: 'invalid-session' });
+      expect(endContraction(invalid, 0)).toEqual({ ok: false, error: 'invalid-session' });
+      expect(undoLast(invalid)).toEqual({ ok: false, error: 'invalid-session' });
+      expect(removeContraction(invalid, 'a')).toEqual({ ok: false, error: 'invalid-session' });
+    });
+
+    it('is left unchanged by recordAlert', () => {
+      expect(recordAlert(invalid, { kind: 'met', since: 0 } as CriterionStatus)).toBe(invalid);
+    });
+
+    it('is not a valid session', () => {
+      expect(isValidSession(invalid)).toBe(false);
+    });
   });
 });
