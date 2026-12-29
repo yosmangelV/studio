@@ -3,7 +3,9 @@
 Supabase is replaced by an in-memory fake, so no database or network is needed.
 """
 from datetime import date
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,7 +33,7 @@ GUARDIAN = {
 }
 
 
-def stored(**overrides) -> dict:
+def stored(**overrides: Any) -> dict:
     """A row as Supabase returns it."""
     row = {
         "id": "s1",
@@ -63,13 +65,13 @@ class FakeQuery:
         self.db, self.op, self.payload = db, op, None
         self.calls: list[tuple] = []
 
-    def __getattr__(self, name):
-        def record(*args, **kwargs):
+    def __getattr__(self, name: str) -> Callable[..., "FakeQuery"]:
+        def record(*args: Any, **kwargs: Any) -> "FakeQuery":
             self.calls.append((name, args, kwargs))
             return self
         return record
 
-    def execute(self):
+    def execute(self) -> SimpleNamespace:
         self.db.queries.append(self)
         if self.db.error and self.op in self.db.error_ops:
             raise self.db.error
@@ -80,39 +82,41 @@ class FakeQuery:
         if self.op == "insert":
             return SimpleNamespace(data=[stored(**self.payload)])
         if self.op == "update":
+            if not self.db.update_matches:
+                return SimpleNamespace(data=[])
             return SimpleNamespace(data=[{**(self.db.row or {}), **self.payload}])
         return SimpleNamespace(data=[self.db.row] if self.db.row else [])
 
 
 class FakeTable:
-    def __init__(self, db):
+    def __init__(self, db: "FakeSupabase"):
         self.db = db
 
-    def select(self, *args, **kwargs):
+    def select(self, *args: Any, **kwargs: Any) -> FakeQuery:
         q = FakeQuery(self.db, "select_many")
         # `maybe_single()` turns the select into a single-row read.
-        def maybe_single():
+        def maybe_single() -> FakeQuery:
             q.op = "select_one"
             return q
         q.maybe_single = maybe_single
         return q
 
-    def insert(self, payload):
+    def insert(self, payload: dict) -> FakeQuery:
         q = FakeQuery(self.db, "insert")
         q.payload = payload
         return q
 
-    def update(self, payload):
+    def update(self, payload: dict) -> FakeQuery:
         q = FakeQuery(self.db, "update")
         q.payload = payload
         return q
 
-    def delete(self):
+    def delete(self) -> FakeQuery:
         return FakeQuery(self.db, "delete")
 
 
 class FakeAdmin:
-    def __init__(self):
+    def __init__(self) -> None:
         self.created: list[dict] = []
         self.deleted: list[str] = []
         self.updated: list[str] = []
@@ -120,28 +124,29 @@ class FakeAdmin:
         self.fail_update = False
         self.fail_delete = False
 
-    def create_user(self, attrs):
+    def create_user(self, attrs: dict) -> SimpleNamespace:
         if self.fail_create:
             raise RuntimeError(f"already registered: {attrs['email']}")
         self.created.append(attrs)
         return SimpleNamespace(user=SimpleNamespace(id="auth-1"))
 
-    def delete_user(self, user_id):
+    def delete_user(self, user_id: str) -> None:
         if self.fail_delete:
             raise RuntimeError("secret@example.com")
         self.deleted.append(user_id)
 
-    def update_user_by_id(self, user_id, attrs):
+    def update_user_by_id(self, user_id: str, attrs: dict) -> None:
         if self.fail_update:
             raise RuntimeError("boom")
         self.updated.append(user_id)
 
-    def list_users(self):
+    def list_users(self) -> list:
         return []
 
 
 class FakeSupabase:
-    def __init__(self):
+    def __init__(self) -> None:
+        self.update_matches = True
         self.row: dict | None = None
         self.rows: list[dict] = []
         self.error: APIError | None = None
@@ -150,10 +155,10 @@ class FakeSupabase:
         self.admin = FakeAdmin()
         self.auth = SimpleNamespace(admin=self.admin)
 
-    def table(self, _name):
+    def table(self, _name: str) -> FakeTable:
         return FakeTable(self)
 
-    def fail(self, code: str, *ops: str):
+    def fail(self, code: str, *ops: str) -> None:
         self.error, self.error_ops = pg_error(code), ops
 
     def writes(self, op: str) -> list[FakeQuery]:
@@ -161,7 +166,7 @@ class FakeSupabase:
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch: pytest.MonkeyPatch) -> FakeSupabase:
     fake = FakeSupabase()
     monkeypatch.setattr(service, "supabase", fake)
     monkeypatch.setattr(rules, "today_local", lambda: TODAY)
@@ -169,7 +174,7 @@ def db(monkeypatch):
 
 
 @pytest.fixture
-def client(db):
+def client(db: FakeSupabase) -> Iterator[TestClient]:
     app.dependency_overrides[get_current_user] = lambda: ADMIN
     yield TestClient(app)
     app.dependency_overrides.clear()
@@ -554,3 +559,87 @@ def test_patch_response_keeps_the_permissions_of_an_account(client, db, monkeypa
     r = client.patch("/students/s1", json={"phone": "+34600000009"})
     assert r.status_code == 200
     assert r.json()["permissions"] == ["student"]
+
+
+# --- birth date range -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("birth_date", ["9982-01-01", "1899-12-31", "2027-01-16"])
+def test_impossible_birth_date_is_422_on_post_and_patch(client, db, birth_date):
+    assert client.post("/students", json={**ADULT, "birth_date": birth_date}).status_code == 422
+    db.row = stored()
+    assert client.patch("/students/s1", json={"birth_date": birth_date}).status_code == 422
+    assert db.writes("insert") == [] and db.writes("update") == []
+
+
+def test_is_minor_never_overflows():
+    assert rules.is_minor(date(9999, 12, 31), TODAY) is True
+
+
+def test_birth_date_today_and_1900_are_accepted(client, db):
+    assert client.post("/students", json={**MINOR, **GUARDIAN, "birth_date": "2027-01-15"}).status_code == 201
+    assert client.post("/students", json={**ADULT, "birth_date": "1900-01-01"}).status_code == 201
+
+
+# --- not null violation -------------------------------------------------------------------------
+
+def test_not_null_violation_on_patch_is_422(client, db):
+    db.row = stored(full_name="   ")
+    db.fail("23502", "update")
+    r = client.patch("/students/s1", json={"phone": "+34600000009"})
+    assert r.status_code == 422
+    assert r.json()["detail"] == service.INVALID_STUDENT
+
+
+# --- concurrent email change and access grant -----------------------------------------------------
+
+def _filters(query: FakeQuery) -> list[tuple]:
+    return [(name, args) for name, args, _ in query.calls if name in ("eq", "is_")]
+
+
+def test_clearing_email_requires_that_there_is_still_no_account(client, db):
+    db.row = stored()
+    assert client.patch("/students/s1", json={"email": None}).status_code == 200
+    assert _filters(db.writes("update")[0]) == [("eq", ("id", "s1")), ("is_", ("auth_user_id", "null"))]
+
+
+def test_clearing_email_loses_the_race_against_an_access_grant_is_409(client, db):
+    db.row = stored()
+    db.update_matches = False  # the account was linked after the read
+    r = client.patch("/students/s1", json={"email": None})
+    assert r.status_code == 409
+    assert r.json()["detail"] == service.STUDENT_CHANGED
+
+
+def test_granting_access_requires_no_account_and_the_email_that_was_read(client, db):
+    db.row = stored()
+    r = client.patch("/students/s1", json={"system_access": {"permissions": ["student"]}})
+    assert r.status_code == 200
+    assert _filters(db.writes("update")[0]) == [
+        ("eq", ("id", "s1")),
+        ("is_", ("auth_user_id", "null")),
+        ("eq", ("email", "alumno@example.com")),
+    ]
+
+
+def test_granting_access_loses_the_race_against_an_email_change_and_removes_the_auth_user(client, db):
+    db.row = stored()
+    db.update_matches = False  # the email changed or was cleared after the read
+    r = client.patch("/students/s1", json={"system_access": {"permissions": ["student"]}})
+    assert r.status_code == 409
+    assert r.json()["detail"] == service.STUDENT_CHANGED
+    assert db.admin.deleted == ["auth-1"]
+
+
+def test_granting_access_to_a_row_without_email_in_db_filters_email_is_null(client, db):
+    db.row = stored(email=None)
+    r = client.patch("/students/s1", json={"email": "new@example.com", "system_access": {"permissions": ["student"]}})
+    assert r.status_code == 200
+    assert ("is_", ("email", "null")) in _filters(db.writes("update")[0])
+
+
+def test_unrelated_edit_has_no_extra_filters_and_missing_row_is_404(client, db):
+    db.row = stored()
+    client.patch("/students/s1", json={"phone": "+34600000009"})
+    assert _filters(db.writes("update")[0]) == [("eq", ("id", "s1"))]
+    db.update_matches = False
+    assert client.patch("/students/s1", json={"phone": "+34600000008"}).status_code == 404

@@ -186,7 +186,10 @@ Orden estable: `full_name`, después `id`. Sin orden, PostgREST no garantiza que
 | 422 | Menor sin los tres campos del tutor | `"Guardian name, phone and email are required for students under 18"` |
 | 422 | `system_access` y el alumno no tiene email. Se comprueba **antes** de llamar a Supabase Auth | `"Student has no email; add one before granting system access"` |
 | 422 | La base de datos rechaza la fila (`23514`), por ejemplo si cambia el día entre la validación y la escritura | `"Invalid student data"` |
+| 422 | `birth_date` imposible: futura (respecto a hoy en la zona de la escuela) o anterior a 1900 (Pydantic, también en `PATCH`) | Formato de FastAPI |
+| 422 | La fila tiene un `NOT NULL` roto (`23502`), p. ej. una ficha antigua con `full_name` de solo espacios que el trigger normaliza a `null` | `"Invalid student data"` |
 | 409 | Email ya registrado (`23505`) | `"Email already registered"` |
+| 409 | El alumno cambió durante la petición (ver *Escrituras condicionales*) | `"Student changed during the request; reload and try again"` |
 | 400 | Supabase Auth no pudo crear el usuario. El texto de Supabase no se devuelve ni se registra (puede incluir el email) | `"Could not create system user"` |
 
 Los `detail` de negocio son cadenas estables en inglés: el panel las traduce.
@@ -208,6 +211,7 @@ Actualiza solo los campos enviados. Campos admitidos: `full_name`, `email`, `pho
 - **Regla del tutor:** se calculan los valores efectivos (los del body y, si no vienen, los guardados) de `birth_date` y `guardian_*`. Si el alumno es menor hoy y falta alguno, 422.
 - **Email efectivo y acceso:** con `system_access`, el email efectivo (el del body si viene, si no el guardado) no puede ser `null`: 422 antes de tocar Supabase Auth.
 - **Vaciar el email de un alumno con cuenta** (`auth_user_id` no nulo): 409 `"Student has system access; email cannot be removed"`. **Cambiar** el email de un alumno con cuenta (distinto del actual, comparados normalizados) también es 409 `"Student has system access; email cannot be changed"`, hasta que `specs/student-accounts.md` defina el flujo: el usuario de Auth conservaría el email viejo.
+- **Escrituras condicionales (carrera email/acceso):** el `UPDATE` es condicional al estado leído. Si el cuerpo cambia o vacía el email o concede acceso: sin cuenta leída exige `auth_user_id is null`, con cuenta leída exige `auth_user_id = <el leído>`. Al conceder acceso exige además el email leído (`email is null` o `email = <el leído>`), el mismo con el que se creó el usuario de Auth. Si no actualiza ninguna fila: 409 `"Student changed during the request; reload and try again"` y se borra el usuario de Auth recién creado (best effort, se registra solo el id).
 - **Orden con cuenta existente:** primero se escribe la fila y después `update_user_by_id`, porque la base puede rechazar la fila y Auth no. Si Auth falla, 502 `"Could not update system user"` (sin detalle de Supabase) y la fila ya está guardada.
 
 **Response 200:** el alumno actualizado. **404:** no existe. **409:** email duplicado (`23505`, hoy es un 500) o los casos anteriores. **422:** los mismos que en `POST`.
@@ -310,7 +314,7 @@ Para cargar los alumnos que ya existen. No hay script ni migración con datos: l
 
 ### Plantilla
 
-Ejemplo con datos inventados: [`docs/students-import-template.csv`](../docs/students-import-template.csv). La primera fila son las cabeceras y deben quedarse **exactamente** así, en este orden:
+Ejemplo con datos inventados: `docs/students-import-template.csv` (el archivo llega con T-03, PR #85; no existe todavía en este PR). La primera fila son las cabeceras y deben quedarse **exactamente** así, en este orden:
 
 ```
 full_name,email,phone,birth_date,enrollment_date,level,is_active,weight,guardian_name,guardian_phone,guardian_email
@@ -459,7 +463,7 @@ Migración y API van en **el mismo PR**: el PR muestra el SQL que el propietario
 - **Responsable:** backend-dev (documentación).
 - **Historias:** importación inicial.
 - **Dependencias:** T-01 (la plantilla tiene que pasar la migración).
-- **Qué:** esta sección de la spec y `docs/students-import-template.csv` ya están redactadas. La tarea las verifica y añade una protección: una regla en `.gitignore` que ignora cualquier `*.csv` bajo `apps/boxing-gym-api/` salvo `docs/students-import-template.csv`, para que un CSV real no se commitee por error.
+- **Qué:** esta sección de la spec ya está redactada; `docs/students-import-template.csv` llega con esta tarea. La tarea las verifica y añade una protección: una regla en `.gitignore` que ignora cualquier `*.csv` bajo `apps/boxing-gym-api/` salvo `docs/students-import-template.csv`, para que un CSV real no se commitee por error.
 - **Criterios:** las filas de la plantilla entran con `\copy` en la base de pruebas de T-01; si existe un proyecto de Supabase de desarrollo, también por el importador del Table Editor, y se anota en la spec cómo trata las celdas vacías en columnas numéricas y booleanas. Las consultas de comprobación funcionan. Ningún dato real en el PR.
 - **Accesibilidad:** no.
 - **Tamaño:** S. Puede ir en el mismo PR que esta spec.
@@ -468,7 +472,7 @@ Migración y API van en **el mismo PR**: el PR muestra el SQL que el propietario
 
 1. Comprobación previa de solo lectura en producción.
 2. Ejecutar `005_student_guardians.sql` en el SQL Editor de producción (copiado del PR de T-01).
-3. Mergear T-01: Render despliega la API nueva. Hasta que termine (unos minutos y el arranque en frío), **no crear ni editar alumnos**: la API anterior no conoce los campos del tutor, así que editar una ficha antigua de un menor da 500 en vez de 422. Leer sigue funcionando porque todavía no hay alumnos sin email.
+3. Mergear T-01: Render despliega la API nueva. Hasta que termine (unos minutos y el arranque en frío), **no crear ni editar alumnos**: la API anterior no conoce los campos del tutor, así que editar una ficha antigua de un menor da 500 en vez de 422. La pausa de altas y de ediciones de menores sin tutor dura hasta que se despliegue también el panel de T-02 (PR #88), no solo la API. Las ediciones de menores que ya tienen el tutor completo no se ven afectadas. Leer sigue funcionando porque todavía no hay alumnos sin email.
 4. Mergear T-02: Vercel despliega el panel.
 5. Importar el CSV.
 
