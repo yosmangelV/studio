@@ -8,16 +8,16 @@
 |---|---|
 | Frontend | Angular 21 standalone, signals, OnPush (reglas de `CLAUDE.md`) |
 | UI | Componentes del design-system (`projects/design-system`). Sin Ionic |
-| Nativo | Capacitor (instalación en el móvil, vibración, pantalla activa) |
+| Nativo | Ninguno por ahora (P-01: web primero). Vibración y pantalla activa con APIs web (Vibration API, Screen Wake Lock API) detrás de interfaces en `core/`, para poder cambiarlas por Capacitor después sin tocar features. Ver ADR [0007](../../docs/decisions/0007-baby-guide-pwa-first.md) |
 | Storybook | Todo componente de interfaz tiene story con todas sus variantes, en claro y oscuro |
-| Plataformas | Build nativo Android (APK instalado a mano) y/o iOS (Xcode, firma personal). Web con service worker como respaldo |
+| Plataformas | PWA instalable (manifest y `@angular/service-worker`), abierta en el navegador del móvil o añadida a la pantalla de inicio. Sin builds nativos mientras P-01 sea web |
 | Backend | Ninguno. Sin cuentas, sin red, sin telemetría |
 | Persistencia | Solo en el dispositivo, detrás de una interfaz (`SessionStore`) |
 | Contenido | Datos estáticos tipados en el código, con fuente y estado de revisión |
 | Tests | Vitest. El dominio se prueba sin Angular |
 | Estilos | Tokens del design-system + `tokens.baby-guide.scss` para la marca. Dark mode obligatorio (uso de madrugada) |
 
-Por qué sin Ionic: si la interfaz sale del design-system, a Ionic solo le quedarían navegación y estilos, que chocan con los tokens y con `test:contrast`. Lo nativo que hace falta (instalar, vibrar, pantalla activa) lo da Capacitor por sí solo. Coste asumido: las tareas de interfaz llevan algo más de trabajo por las stories; a cambio, cada pantalla se revisa en Storybook antes de llegar al móvil y los componentes nuevos sirven a otras apps.
+Por qué sin Ionic: si la interfaz sale del design-system, a Ionic solo le quedarían navegación y estilos, que chocan con los tokens y con `test:contrast`. Lo nativo que hace falta (instalar, vibrar, pantalla activa) lo dan la PWA y las APIs web, y más adelante Capacitor por sí solo si se pasa a nativo. Coste asumido: las tareas de interfaz llevan algo más de trabajo por las stories; a cambio, cada pantalla se revisa en Storybook antes de llegar al móvil y los componentes nuevos sirven a otras apps.
 
 Dónde va cada componente:
 
@@ -28,7 +28,7 @@ Dónde va cada componente:
 
 ```
 projects/baby-guide/src/app/
-├── core/                      ← SessionStore (interfaz + adaptador), keep-awake, contenido estático
+├── core/                      ← SessionStore (interfaz + adaptador), Haptics y KeepAwake (interfaz + adaptador web), contenido estático
 │   └── domain/                ← TypeScript puro, sin Angular. Tipos, reducer, estadísticas, criterio
 ├── layout/                    ← shell de la app
 ├── features/                  ← lazy, cada una con su `<feature>.routes.ts`
@@ -92,22 +92,22 @@ Hipótesis (P-02): "sostenido" significa sin ningún bloque por debajo del míni
 
 ## Tareas
 
-Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar T-06. T-06b va antes de las pantallas. Toda tarea de interfaz cumple además: OnPush, signals, tokens, AA y story con variantes en claro y oscuro.
+Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar T-06. Mientras el proyecto no esté en `angular.json` (T-06), los tests se ejecutan con `npx vitest run --root projects/baby-guide/src/app/core/domain` (T-01 a T-04) y `npx vitest run --root projects/baby-guide/src/app/core` (desde T-05, incluye el dominio); el workflow `ci-baby-guide.yml` (T-01) corre este último y el chequeo de tipos. T-06b va antes de las pantallas. Toda tarea de interfaz cumple además: OnPush, signals, tokens, AA y story con variantes en claro y oscuro.
 
 | Id | Tarea | Criterio de aceptación |
 |---|---|---|
-| T-01 | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
+| T-01 (hecha) | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
 | T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove`, `recordAlert` | Funciones puras. No permite dos contracciones en curso ni `end < start`. `recordAlert` cumple la parte de `alertShownAt` del caso F |
 | T-03 | Estadísticas: último intervalo, intervalo medio y duración media en la última ventana | Con menos de 2 contracciones, el intervalo es `null`, no 0 |
 | T-04 | `evaluateCriterion(contractions, criterion, now)` y `firstMetBetween(contractions, criterion, from, to)` | Pasan los casos A a N (en F, solo el resultado `not-met`) |
 | T-05 | `SessionStore` con adaptador `localStorage` (esquema versionado) | Al reabrir la app se recupera la sesión; un JSON corrupto no rompe el arranque (sesión nueva y aviso) |
-| T-06 | Scaffold: proyecto `baby-guide` en `angular.json`, Capacitor, service worker, `design.md`, `tokens.baby-guide.scss` y `contrast.config.json` del producto; ruta de stories de baby-guide en `.storybook/main.ts` | `ng build baby-guide` y `npx cap sync` pasan; `npm run test:contrast` incluye el producto; Storybook muestra la sección "Baby Guide" |
+| T-06 | Scaffold: proyecto `baby-guide` en `angular.json` con target `test` (Vitest), PWA (`manifest.webmanifest`, iconos y `ngsw-config.json` con `@angular/service-worker`), `design.md`, `tokens.baby-guide.scss` y `contrast.config.json` del producto; ruta de stories de baby-guide en `.storybook/main.ts`; `InjectionToken` de `SessionStore`. Sin Capacitor (P-01) | `ng build baby-guide` pasa y genera `ngsw.json` y el manifest; `nx test baby-guide` corre los tests de `core/`; `npm run test:contrast` incluye el producto; Storybook muestra la sección "Baby Guide"; `ci-baby-guide.yml` pasa a `nx test baby-guide` |
 | T-06b | Design-system: Button tamaño `xl`, molécula `Notice` (info y aviso), organismo `EmergencyBar` (botones de llamada) | Cada uno con story de todas sus variantes en claro y oscuro, exportado en `public-api.ts`, `test:contrast` en verde |
-| T-07 | Pantalla contador con Button `xl`, StripedList, `CounterDisplay` y `CriterionProgress` | Stories de `CounterDisplay` y `CriterionProgress` (vacío, en curso, cumplido); botón de 88 px mínimo; tras 2 contracciones muestra intervalo y duración media |
-| T-08 | `EmergencyBar` fija con 112, teléfono del hospital (`tel:`) y botón "Señales de alarma" | Visible en todas las pantallas; un toque abre la llamada, y el botón de señales abre la lista de T-09 sin salir de la pantalla actual. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story) |
+| T-07 | Pantalla contador con Button `xl`, StripedList, `CounterDisplay` y `CriterionProgress` | Stories de `CounterDisplay` y `CriterionProgress` (vacío, en curso, cumplido); botón de 88 px mínimo; tras 2 contracciones muestra intervalo y duración media; `Notice` visible junto al progreso: criterio pendiente de confirmar con la matrona (P-02) |
+| T-08 | `EmergencyBar` fija con 112, teléfono del hospital (`tel:`) y botón "Señales de alarma" | Visible en todas las pantallas; un toque abre la llamada, y el botón de señales abre la lista de T-09 sin salir de la pantalla actual. Sin teléfono configurado, el botón lleva a Ajustes (variante en la story). **Mientras T-09 y T-10 no existan:** el botón "Señales de alarma" no se muestra, y sin teléfono configurado el botón del hospital tampoco (no se enlaza a una pantalla que no existe); la barra queda solo con 112. Opción conservadora propuesta por el tech-lead, pendiente de confirmar por producto; no bloquea T-08 |
 | T-09 | Guía "Cuándo ir al hospital" y lista de señales de alarma, con Card, Typography y `Notice`. Bloqueada por: P-05 | Cada frase con fuente y página; `Notice` "Sin revisar por profesional" visible; story de la guía |
 | T-10 | Ajustes con FormField e Input: criterio (con presets), teléfono, semanas | Si semanas menor de 37, se propone el preset PRETERM; los cambios se guardan al momento; errores de validación visibles en la story |
-| T-11 | `TimeToGoCard` a pantalla completa + vibración (`@capacitor/haptics`) + pantalla activa (`@capacitor-community/keep-awake`) | Story de la tarjeta; el aviso salta en el tick siguiente al cumplirse el criterio, aunque el cumplimiento haya durado menos que el tick (caso K); `Notice` de que la app debe quedarse abierta |
+| T-11 | `TimeToGoCard` a pantalla completa + vibración + pantalla activa, detrás de las interfaces `Haptics` y `KeepAwake` de `core/` con adaptadores web (Vibration API y Screen Wake Lock API, que se vuelve a pedir en `visibilitychange`), sustituibles por Capacitor sin tocar features | Story de la tarjeta; sin soporte de vibración (iOS Safari) o de wake lock, nada falla y la tarjeta a pantalla completa es la señal principal; el aviso salta en el tick siguiente al cumplirse el criterio, aunque el cumplimiento haya durado menos que el tick (caso K); `Notice` de que la app debe quedarse abierta |
 | T-12 | Prueba en el móvil real | 1 h con pantalla bloqueada y en segundo plano; resultado anotado en este archivo |
 
 ## Casos de prueba del criterio (T-04)
@@ -141,21 +141,26 @@ Guías semana a semana, posparto, salud mental, compartir con pareja, IA/RAG, ba
 
 ## Riesgos técnicos
 
-- **Segundo plano:** el criterio solo se evalúa con la app abierta. Keep-awake lo mitiga; no hay garantía con la pantalla bloqueada (se comprueba en T-12).
-- **iOS:** la firma con Apple ID gratuita caduca a los 7 días. Instalar cerca del uso previsto, o usar la versión web.
+- **Segundo plano en web:** el navegador congela o ralentiza los timers de una pestaña oculta o con la pantalla bloqueada, y no hay ejecución en segundo plano. El criterio solo se evalúa con la app visible; al volver (`visibilitychange`) la facade llama a `firstMetBetween` desde el último tick, así que el aviso salta al volver aunque se perdieran ticks (regla 6), pero no mientras la app está oculta. Se comprueba en T-12.
+- **Wake lock:** el sistema lo suelta al ocultar la pestaña, cambiar de app o con batería baja; el adaptador lo vuelve a pedir en `visibilitychange` cuando la página vuelve a estar visible. Solo se puede pedir con la página visible y necesita HTTPS (o `localhost`). En iOS depende de la versión de Safari y del modo (pestaña o app añadida a inicio): se comprueba en T-12.
+- **Vibración:** iOS Safari no implementa la Vibration API. La señal principal es la tarjeta a pantalla completa; la vibración es un extra en Android.
+- **Datos en el navegador:** `localStorage` es por origen y el navegador puede borrarlo (borrado de datos, modo privado, o Safari tras días sin abrir la web si no está añadida a inicio). Se indica en la `Notice` de T-11 que la app debe quedarse abierta y, si es posible, añadida a inicio.
+- **iOS (firma):** no aplica mientras P-01 sea web.
 - **Condiciones de uso:** la app no se usa para decidir hasta que T-01 a T-08, T-10 (ajustes: criterio y teléfono), T-11 (aviso) y T-12 (prueba en el móvil real) estén completas y en verde **y** P-02 esté resuelta (valores del criterio y su fuente confirmados). Los tests solo comprueban los valores propuestos.
 
 ## Preguntas abiertas
 
 Las preguntas están en el repo privado; aquí solo lo que bloquean.
 
-- P-01: decide T-06.
-- P-02: bloquea el uso real (condiciones de uso) y la regla de "sostenido".
-- P-03: valor por defecto de T-10.
-- P-04: contenido de T-09.
-- P-05: bloquea T-09.
+- P-01: resuelta, web (PWA) primero. Sin builds nativos ni Capacitor por ahora.
+- P-02: se desarrolla con los presets `DEFAULT` y `PRETERM` y la hipótesis de "sostenido" sin tolerancia; siguen pendientes de confirmar con la matrona, la interfaz lo muestra (T-07) y bloquea el uso real (condiciones de uso).
+- P-03: fuera de esta entrega. Sin teléfono por defecto; se escribe en Ajustes cuando llegue T-10.
+- P-04: fuera de esta entrega (T-09 fuera).
+- P-05: bloquea T-09, que queda fuera de esta entrega.
 
 ## Estado
+
+Aprobado para desarrollo (T-01 a T-08, T-11)
 
 - [x] One-pager (Fase 2)
 - [x] Spec técnica (Fase 3)
