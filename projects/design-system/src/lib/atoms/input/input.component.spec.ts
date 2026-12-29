@@ -65,4 +65,35 @@ describe('InputComponent', () => {
     });
     expect(screen.getByTestId('login-email')).toBeInTheDocument();
   });
+
+  it('marks the native input as required when required is true', async () => {
+    await render(InputComponent, { componentInputs: { required: true } });
+    expect(screen.getByRole('textbox')).toBeRequired();
+  });
+
+  it('is not required by default', async () => {
+    await render(InputComponent, {});
+    expect(screen.getByRole('textbox')).not.toBeRequired();
+  });
+
+  it('sets aria-invalid only while hasError is true', async () => {
+    const { rerender } = await render(InputComponent, { componentInputs: { hasError: true } });
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+    await rerender({ componentInputs: { hasError: false } });
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('links the error message through describedBy only while hasError is true', async () => {
+    const { rerender } = await render(InputComponent, {
+      componentInputs: { describedBy: 'email-error', hasError: true },
+    });
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'email-error');
+    await rerender({ componentInputs: { hasError: false } });
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('does not set aria-describedby without describedBy', async () => {
+    await render(InputComponent, { componentInputs: { hasError: true } });
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+  });
 });

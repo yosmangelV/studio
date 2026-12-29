@@ -1,5 +1,5 @@
 <div class="student-list" data-testid="students-list">
-  @if (students().length === 0) {
+  @if (rows().length === 0) {
     <p class="student-list__empty" data-testid="students-empty">
       No hay alumnos registrados.
     </p>
@@ -8,7 +8,7 @@
       <thead class="student-list__head">
         <tr>
           <th class="student-list__th">Nombre</th>
-          <th class="student-list__th">Email</th>
+          <th class="student-list__th">Contacto</th>
           <th class="student-list__th">Nivel</th>
           <th class="student-list__th">Estado</th>
           @if (canEdit()) {
@@ -17,10 +17,16 @@
         </tr>
       </thead>
       <tbody>
-        @for (student of students(); track student.id) {
+        @for (row of rows(); track row.student.id) {
+          @let student = row.student;
           <tr class="student-list__row" [attr.data-testid]="'student-item-' + student.id">
             <td class="student-list__td">{{ student.full_name }}</td>
-            <td class="student-list__td student-list__td--email">{{ student.email }}</td>
+            <td class="student-list__td student-list__td--contact" [attr.data-testid]="'student-contact-' + student.id">
+              @if (row.contact.prefix) {
+                <span class="student-list__contact-prefix">{{ row.contact.prefix }}</span>
+              }
+              {{ row.contact.text }}
+            </td>
             <td class="student-list__td">
               <ds-badge [variant]="levelVariants[student.level]">
                 {{ levelLabels[student.level] }}

@@ -6,6 +6,7 @@ import {
   StudentResponse,
   StudentUpdate,
 } from '../../../core/api/students.service';
+import { studentErrorMessage } from './student-errors';
 
 @Injectable({ providedIn: 'root' })
 export class StudentsService {
@@ -54,8 +55,8 @@ export class StudentsService {
         tap(() => {
           this.mutationSuccess.update(n => n + 1);
         }),
-        catchError(() => {
-          this.error.set('Error al crear el alumno.');
+        catchError((err: unknown) => {
+          this.error.set(studentErrorMessage(err, 'Error al crear el alumno.'));
           return EMPTY;
         }),
         finalize(() => this.loading.set(false))
@@ -72,8 +73,8 @@ export class StudentsService {
           this.students.update(list => list.map(s => (s.id === id ? updated : s)));
           this.mutationSuccess.update(n => n + 1);
         }),
-        catchError(() => {
-          this.error.set('Error al actualizar el alumno.');
+        catchError((err: unknown) => {
+          this.error.set(studentErrorMessage(err, 'Error al actualizar el alumno.'));
           return EMPTY;
         }),
         finalize(() => this.loading.set(false))
@@ -89,8 +90,8 @@ export class StudentsService {
         tap(() => {
           this.mutationSuccess.update(n => n + 1);
         }),
-        catchError(() => {
-          this.error.set('Error al eliminar el alumno.');
+        catchError((err: unknown) => {
+          this.error.set(studentErrorMessage(err, 'Error al eliminar el alumno.'));
           return EMPTY;
         }),
         finalize(() => this.loading.set(false))

@@ -39,7 +39,7 @@ export const WithError: Story = {
   render: (_args) => ({
     template: `
       <ds-form-field label="Email" inputId="s-email-err" [hasError]="true" errorMessage="Introduce un email válido" style="max-width:320px">
-        <ds-input inputId="s-email-err" type="email" placeholder="tu@email.com" [hasError]="true" />
+        <ds-input inputId="s-email-err" type="email" placeholder="tu@email.com" [hasError]="true" describedBy="s-email-err-error" />
       </ds-form-field>
     `,
   }),
@@ -56,12 +56,14 @@ export const WithError: Story = {
       <ds-form-field label="Email" inputId="rf-email"
         [hasError]="submitted() && form.controls.email.invalid" errorMessage="Introduce un email válido">
         <ds-input inputId="rf-email" type="email" placeholder="tu@email.com"
-          autocomplete="email" formControlName="email" [hasError]="submitted() && form.controls.email.invalid" />
+          autocomplete="email" formControlName="email" [hasError]="submitted() && form.controls.email.invalid"
+          describedBy="rf-email-error" />
       </ds-form-field>
       <ds-form-field label="Contraseña" inputId="rf-pw"
         [hasError]="submitted() && form.controls.password.invalid" errorMessage="Mínimo 6 caracteres" hint="Mínimo 6 caracteres">
         <ds-input inputId="rf-pw" type="password" placeholder="••••••••"
-          autocomplete="current-password" formControlName="password" [hasError]="submitted() && form.controls.password.invalid" />
+          autocomplete="current-password" formControlName="password" [hasError]="submitted() && form.controls.password.invalid"
+          describedBy="rf-pw-error" />
       </ds-form-field>
       <button type="submit" style="min-height:44px;cursor:pointer">Enviar (prueba errores)</button>
     </form>

@@ -437,6 +437,8 @@ Migración y API van en **el mismo PR**: el PR muestra el SQL que el propietario
 
 ### T-02: panel, formulario y listado con tutor
 
+- **Estado:** hecha (2026-12-28), salvo `UJ-01`, pendiente de T-00 (Playwright).
+
 - **Responsable:** frontend-dev.
 - **Historias:** alumnos menores con tutor.
 - **Dependencias:** T-01 (contrato de la API), T-00 (E2E).
@@ -453,7 +455,7 @@ Migración y API van en **el mismo PR**: el PR muestra el SQL que el propietario
   - `UJ-01` (Playwright, API simulada): el admin da de alta a un menor sin email con tutor y lo ve en la lista con "Tutor: ...". Vídeo en el PR.
   - Sin errores de TypeScript por `email` nullable; `npm run test:contrast` pasa.
   - Auditoría a11y aprobada.
-- **Accesibilidad:** sí. El bloque que aparece no mueve el foco; un aviso `aria-live="polite"` dice que se han añadido los campos del tutor; `required` real en los campos; errores asociados con `aria-describedby` (lo hace `ds-form-field`); "Tutor:" como texto visible; objetivos de 44x44 px.
+- **Accesibilidad:** sí. El bloque que aparece no mueve el foco; un aviso `aria-live="polite"` dice que se han añadido los campos del tutor; `required` real en los campos; errores anunciados con `role="alert"` (hoy `ds-form-field` **no** asocia el error al campo con `aria-describedby`: mejora pendiente del design system); "Tutor:" como texto visible; objetivos de 44x44 px.
 - **Tamaño:** M.
 
 ### T-03: plantilla CSV e instrucciones de importación

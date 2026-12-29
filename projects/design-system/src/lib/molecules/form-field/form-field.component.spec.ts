@@ -61,4 +61,18 @@ describe('FormFieldComponent', () => {
     expect(container.querySelector('.form-field__error')).not.toBeInTheDocument();
     expect(container.querySelector('.form-field__hint')).not.toBeInTheDocument();
   });
+
+  it('gives the error message a stable id derived from inputId', async () => {
+    await render(FormFieldComponent, {
+      componentInputs: { label: 'Email', inputId: 'email', hasError: true, errorMessage: 'Email inválido' },
+    });
+    expect(screen.getByRole('alert')).toHaveAttribute('id', 'email-error');
+  });
+
+  it('gives the hint a stable id derived from inputId', async () => {
+    await render(FormFieldComponent, {
+      componentInputs: { label: 'Email', inputId: 'email', hint: 'Pista' },
+    });
+    expect(screen.getByText('Pista')).toHaveAttribute('id', 'email-hint');
+  });
 });

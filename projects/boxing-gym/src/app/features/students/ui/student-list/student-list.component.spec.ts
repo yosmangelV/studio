@@ -104,4 +104,44 @@ describe('StudentListComponent', () => {
     expect(screen.queryByTestId('students-edit-button-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('students-delete-button-1')).not.toBeInTheDocument();
   });
+
+  describe('contact column', () => {
+    const base: StudentResponse = { ...mockStudent, id: '9', email: null, phone: null };
+
+    it('shows the student email first, even with guardian and phone', async () => {
+      await render(StudentListComponent, {
+        componentInputs: {
+          students: [{ ...base, email: 'a@example.com', phone: '+34600000009', guardian_phone: '+34600000008' }],
+        },
+      });
+      expect(screen.getByTestId('student-contact-9')).toHaveTextContent('a@example.com');
+      expect(screen.queryByText('Tutor:')).not.toBeInTheDocument();
+    });
+
+    it('falls back to the guardian phone with a visible "Tutor:" prefix', async () => {
+      await render(StudentListComponent, {
+        componentInputs: { students: [{ ...base, phone: '+34600000009', guardian_phone: '+34600000008' }] },
+      });
+      expect(screen.getByTestId('student-contact-9')).toHaveTextContent('Tutor: +34600000008');
+    });
+
+    it('falls back to the student phone without prefix', async () => {
+      await render(StudentListComponent, {
+        componentInputs: { students: [{ ...base, phone: '+34600000009' }] },
+      });
+      const cell = screen.getByTestId('student-contact-9');
+      expect(cell).toHaveTextContent('+34600000009');
+      expect(cell).not.toHaveTextContent('Tutor:');
+    });
+
+    it('shows "Sin contacto" when there is nothing', async () => {
+      await render(StudentListComponent, { componentInputs: { students: [base] } });
+      expect(screen.getByTestId('student-contact-9')).toHaveTextContent('Sin contacto');
+    });
+
+    it('names the column "Contacto"', async () => {
+      await render(StudentListComponent, { componentInputs: { students: [base] } });
+      expect(screen.getByRole('columnheader', { name: 'Contacto' })).toBeInTheDocument();
+    });
+  });
 });

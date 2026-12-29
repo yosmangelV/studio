@@ -5,7 +5,7 @@
 </div>
 
 @if (hasError() && errorMessage()) {
-  <p class="form-field__error" role="alert">{{ errorMessage() }}</p>
+  <p class="form-field__error" role="alert" [id]="errorId()">{{ errorMessage() }}</p>
 } @else if (hint()) {
-  <p class="form-field__hint">{{ hint() }}</p>
+  <p class="form-field__hint" [id]="hintId()">{{ hint() }}</p>
 }
