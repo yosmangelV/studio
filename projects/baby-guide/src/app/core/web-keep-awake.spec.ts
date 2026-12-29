@@ -101,12 +101,4 @@ describe('WebKeepAwake', () => {
     await expect(keepAwake.enable()).resolves.toBeUndefined();
     expect(keepAwake.active()).toBe(false);
   });
-
-  it('destroy removes the listener', () => {
-    const { keepAwake, handlers, doc } = setup();
-    expect(handlers.size).toBe(1);
-    keepAwake.destroy();
-    expect(doc.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
-    expect(handlers.size).toBe(0);
-  });
 });

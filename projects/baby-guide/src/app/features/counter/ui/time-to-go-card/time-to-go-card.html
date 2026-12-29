@@ -1,0 +1,30 @@
+<dialog
+  #dialog
+  class="time-to-go"
+  role="alertdialog"
+  data-testid="time-to-go-card"
+  aria-labelledby="time-to-go-title"
+  aria-describedby="time-to-go-text"
+  (close)="emitDismissed()"
+>
+  <div class="time-to-go__content" [class.time-to-go__content--guarded]="guarded()">
+    <h2 #heading id="time-to-go-title" class="time-to-go__title" tabindex="-1">
+      Se cumplió el criterio
+    </h2>
+    <p class="time-to-go__since" data-testid="time-to-go-since">a las {{ sinceText() }}</p>
+    <p id="time-to-go-text" class="time-to-go__text">
+      Según los valores provisionales, es momento de contactar con tu matrona o el hospital. La
+      decisión es tuya y de tu matrona.
+    </p>
+    <a class="time-to-go__call" [href]="callHref" data-testid="time-to-go-call">{{ callLabel }}</a>
+    <ds-button
+      variant="secondary"
+      size="lg"
+      [fullWidth]="true"
+      data-testid="time-to-go-dismiss"
+      (click)="dismiss()"
+    >
+      Entendido
+    </ds-button>
+  </div>
+</dialog>

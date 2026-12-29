@@ -1,4 +1,6 @@
-import { InjectionToken, Signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { InjectionToken, Signal, inject } from '@angular/core';
+import { WebKeepAwake } from './web-keep-awake';
 
 /**
  * Keeps the screen on. Never throws or rejects. `active` is true only while the
@@ -11,4 +13,7 @@ export interface KeepAwake {
   disable(): Promise<void>;
 }
 
-export const KEEP_AWAKE = new InjectionToken<KeepAwake>('KEEP_AWAKE');
+export const KEEP_AWAKE = new InjectionToken<KeepAwake>('KEEP_AWAKE', {
+  providedIn: 'root',
+  factory: () => new WebKeepAwake(globalThis.navigator, inject(DOCUMENT)),
+});

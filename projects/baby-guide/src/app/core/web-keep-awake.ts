@@ -19,7 +19,7 @@ export type WakeLockDocument = Pick<
 /**
  * Screen Wake Lock API adapter. The system drops the lock when the page is
  * hidden, so it is requested again on `visibilitychange` while still wanted.
- * Call `destroy()` to remove the document listener.
+ * Meant to live as long as the app (root singleton), so the document listener is never removed.
  */
 export class WebKeepAwake implements KeepAwake {
   readonly supported: boolean;
@@ -60,10 +60,6 @@ export class WebKeepAwake implements KeepAwake {
     } catch {
       // Already released by the system.
     }
-  }
-
-  destroy(): void {
-    this.doc.removeEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   private async acquire(): Promise<void> {

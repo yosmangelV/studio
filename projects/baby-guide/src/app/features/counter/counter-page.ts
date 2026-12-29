@@ -9,10 +9,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { ButtonComponent, NoticeComponent, StripedListComponent } from 'design-system';
+import { AlertWatcher } from './data-access/alert-watcher';
+import { ScreenAwake } from './data-access/screen-awake';
 import { CounterFacade } from './data-access/counter.facade';
 import { CriterionTicker } from './data-access/criterion-ticker';
 import { CounterDisplay } from './ui/counter-display/counter-display';
 import { CriterionProgress } from './ui/criterion-progress/criterion-progress';
+import { TimeToGoCard } from './ui/time-to-go-card/time-to-go-card';
 
 const STORAGE_MESSAGES = {
   recovered: 'No se pudo recuperar la sesión anterior; empieza una nueva.',
@@ -29,8 +32,9 @@ const STORAGE_MESSAGES = {
     StripedListComponent,
     CounterDisplay,
     CriterionProgress,
+    TimeToGoCard,
   ],
-  providers: [CriterionTicker, CounterFacade],
+  providers: [CriterionTicker, CounterFacade, AlertWatcher, ScreenAwake],
   templateUrl: './counter-page.html',
   styleUrl: './counter-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +45,10 @@ export class CounterPage {
   private readonly toggleHost = viewChild.required('toggle', {
     read: ElementRef<HTMLElement>,
   });
+  protected readonly alertWatcher = inject(AlertWatcher);
+  protected readonly keepOpenHint = inject(ScreenAwake).supported
+    ? null
+    : 'Tu navegador puede apagar la pantalla.';
 
   protected readonly toggleLabel = computed(() =>
     this.facade.inProgress() ? 'Termina contracción' : 'Empieza contracción',
@@ -55,13 +63,23 @@ export class CounterPage {
     return notice === null ? null : STORAGE_MESSAGES[notice];
   });
 
+  protected onAlertDismissed(): void {
+    this.alertWatcher.dismiss();
+    // The dialog is removed from the DOM: put focus on the main button (WCAG 2.4.3).
+    this.focusToggle();
+  }
+
   protected undo(): void {
     this.facade.undoLast();
     // The undo button disappears with the last contraction: keep focus on the main button.
     if (this.facade.contractions().length === 0) {
-      afterNextRender(() => this.toggleHost().nativeElement.querySelector('button')?.focus(), {
-        injector: this.injector,
-      });
+      this.focusToggle();
     }
+  }
+
+  private focusToggle(): void {
+    afterNextRender(() => this.toggleHost().nativeElement.querySelector('button')?.focus(), {
+      injector: this.injector,
+    });
   }
 }
