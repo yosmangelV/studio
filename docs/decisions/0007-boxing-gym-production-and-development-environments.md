@@ -18,7 +18,7 @@ The smallest setup that reaches level 2 this week, managed services only:
 3. **Local `.env` files point to development.** The production connection string leaves `.env` and is passed at run time from a password manager, which `dump_schema.sh` already supports. The frontend `.env` drops `SUPABASE_SERVICE_ROLE_KEY`.
 4. **Vercel previews point to development.** Variables are scoped per environment (Production and Preview), previews sit behind Vercel Authentication, and fork protection stays on. Until a development API exists, previews build without data.
 5. **The production API moves to Render's smallest paid instance** so it does not sleep. The development API, when added, stays on the free instance.
-6. **Production backups are a manual `pg_dump` of the `public` schema** before and after every bulk import and at least weekly, stored in an encrypted disk image outside the repo. A backup with real data is never restored into development.
+6. **Production backups are a manual `pg_dump` of the `public` schema plus a data-only dump of `auth.users`** before and after every bulk import and at least weekly, with a timestamped file name so two backups on the same day never overwrite each other, stored in an encrypted disk image outside the repo. The `auth.users` dump keeps account ids, so a restore keeps `students.auth_user_id` pointing at the right account; recreating accounts by hand would give them new ids. A backup with real data is never restored into development.
 7. **Uptime monitoring with email alerts** on the API `/health` and the frontend. Application error tracking (Sentry) follows as a separate task.
 
 Prices checked on 2026-12-28 on the providers' official pages are in the inventory, with links.

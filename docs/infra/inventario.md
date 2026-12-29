@@ -104,10 +104,10 @@ Precios en USD sin impuestos, consultados el 2026-12-28 en las webs oficiales.
 | Qué | Cada cuánto | Cómo | Dónde se guarda |
 |---|---|---|---|
 | Esquema `public` con datos (`students`, `payments`, `gym_profile`, `gym_classes`) | Antes de la primera importación, después de cada importación grande y al menos cada domingo | `pg_dump` en formato custom (paso 12) | Imagen de disco cifrada fuera del repo y una segunda copia en un disco externo. **Nunca en el repo ni en una carpeta sincronizada sin cifrar** |
-| Usuarios de Auth | No se copian | Son pocos (staff); se recrean a mano si hiciera falta | No aplica |
+| Usuarios de Auth (`auth.users`) | Con cada copia de `public` | `pg_dump` aparte de la tabla `auth.users` (paso 12). Conserva los `id`, así que al restaurar se mantienen los vínculos `students.auth_user_id`; recrear una cuenta a mano le da otro `id` y deja el vínculo roto. Contiene hashes de contraseñas: mismo trato que la copia con datos | Junto a la copia de `public` |
 | Esquema sin datos | Con cada migración | `migrations/` y `schema/public.sql` en el repo | Repo |
 
-Retención: las 4 últimas semanales y la última de cada mes; borrar las demás (minimización). Restaurar: en una base Postgres local desechable para comprobar que el archivo sirve, y en producción solo si se ha perdido información. **Nunca se restaura una copia con datos reales en el proyecto de desarrollo.**
+Retención: las 4 últimas semanales y la última de cada mes; borrar las demás (minimización). Restaurar: en una base Postgres local desechable para comprobar que el archivo sirve, y en producción solo si se ha perdido información. Restaurar `auth.users` antes que `public`, para que cada `students.auth_user_id` apunte a una cuenta que existe; en la prueba mensual (paso 18), comprobar que todos los `auth_user_id` no nulos de la copia de `public` aparecen en la de `auth.users`. **Nunca se restaura una copia con datos reales en el proyecto de desarrollo.**
 
 Con Supabase Pro, las copias diarias de 7 días sustituyen a la manual de cada domingo; la copia antes de cada importación se mantiene.
 
@@ -164,7 +164,7 @@ Nadie más que el propietario toca paneles, cuentas o variables. Copia los valor
 1. Supabase > Dashboard > **New organization**, plan Free, con un nombre genérico de desarrollo. Va en una organización aparte para que, si producción pasa a Pro, el proyecto de desarrollo no cueste 10 USD/mes extra.
 2. En esa organización, **New project**: misma región que producción, contraseña de base de datos generada y guardada en el gestor de contraseñas.
 3. En el proyecto nuevo, **SQL Editor > New query**: pega y ejecuta en orden `apps/boxing-gym-api/migrations/001` a `004` (y las que se añadan después, siempre primero en desarrollo). La `003` carga el perfil público del gimnasio, que no son datos personales.
-4. Comprueba que el esquema coincide con producción: en la carpeta `apps/boxing-gym-api`, ejecuta `SUPABASE_DB_URL='<Session pooler del proyecto de desarrollo>' ./scripts/dump_schema.sh` (la URL está en el botón **Connect** de la barra superior > Session pooler), luego `git diff schema/public.sql`: no debería haber diferencias. Deja el archivo como estaba con `git checkout -- schema/public.sql`.
+4. Comprueba que el esquema coincide con producción: en la carpeta `apps/boxing-gym-api`, ejecuta `SUPABASE_DB_URL='<Session pooler del proyecto de desarrollo>' ./scripts/dump_schema.sh` (la URL está en el botón **Connect** de la barra superior > Session pooler), luego `git diff schema/public.sql`. La única diferencia esperada es el orden de columnas de `students`: en desarrollo `birth_date` va antes de `enrollment_date` y `weight` después de `is_active` (así las crea la `001`), y en producción las dos van después de `updated_at` (se añadieron más tarde). Mismas columnas con los mismos tipos en otro orden es correcto; cualquier otra línea distinta (una columna, restricción, índice, política o función que falta o cambia) es una divergencia y hay que avisar antes de seguir. Deja el archivo como estaba con `git checkout -- schema/public.sql`.
 5. En desarrollo, **Authentication > Sign In / Providers**: desactiva el registro abierto de usuarios. **Authentication > URL Configuration**: Site URL `http://localhost:4301`.
 6. En desarrollo, **Authentication > Users > Add user > Create new user** con un email de pruebas y "Auto Confirm User"; dale el permiso `admin` en `app_metadata` con el mismo procedimiento manual con que se creó la cuenta admin actual. Solo datos inventados en este proyecto, siempre.
 
@@ -182,24 +182,30 @@ Nadie más que el propietario toca paneles, cuentas o variables. Copia los valor
 
 **Producción**
 
-10. Supabase, proyecto actual > **Authentication > Sign In / Providers**: el registro abierto de usuarios debe estar desactivado (las cuentas las crea el admin). **Authentication > URL Configuration**: Site URL igual al dominio de Production de Vercel. **Authentication > Users**: borra las cuentas de prueba o de auditoría que no sean del staff real.
+10. Supabase, proyecto actual > **Authentication > Sign In / Providers**: el registro abierto de usuarios debe estar desactivado (las cuentas las crea el admin). **Authentication > URL Configuration**: Site URL igual al dominio de Production de Vercel. Las cuentas de prueba de **Authentication > Users** se borran en el paso 13, después de sus fichas.
 11. Render > Workspace Settings > **Billing**: añade método de pago. Render > Blueprints: si `boxing-gym-api` aparece vinculado, avisa antes de seguir (hay que cambiar `plan` en `render.yaml` con un PR o desvincularlo, si no una sincronización lo devuelve a free). Luego Render > boxing-gym-api > **Settings > Instance Type** > la de 7 USD/mes (512 MB) > Save. En **Environment**, comprueba que `CORS_ORIGINS` contiene solo el dominio de Production de Vercel y que `DEBUG` no está activado.
 12. Primera copia de producción, antes de tocar datos. Crea en macOS una imagen cifrada: Utilidad de Discos > Archivo > Nueva imagen > Imagen en blanco, Cifrado AES de 256 bits, guardada fuera del repo y fuera de carpetas sincronizadas sin cifrar. Ábrela y ejecuta, con un `pg_dump` de la misma versión mayor que el Postgres del proyecto o superior:
     ```sh
     read -rs PROD_DB_URL   # pega la Session pooler URI de producción desde el gestor de contraseñas
-    pg_dump "$PROD_DB_URL" --format=custom --no-owner --no-privileges --schema=public \
-      --file="/Volumes/<imagen cifrada>/boxing-gym-prod-$(date +%F).dump"
+    STAMP=$(date +%Y-%m-%d-%H%M%S)   # fecha y hora: dos copias del mismo día no se pisan
+    DIR="/Volumes/<imagen cifrada>"
+    [ -e "$DIR/boxing-gym-prod-$STAMP.dump" ] && echo "Ya existe, no sigas" || {
+      pg_dump "$PROD_DB_URL" --format=custom --no-owner --no-privileges --schema=public \
+        --file="$DIR/boxing-gym-prod-$STAMP.dump"
+      pg_dump "$PROD_DB_URL" --format=custom --no-owner --no-privileges --data-only --table=auth.users \
+        --file="$DIR/boxing-gym-prod-auth-$STAMP.dump"
+    }
     unset PROD_DB_URL
     ```
-    Comprueba que el archivo existe y pesa más de 0 bytes, y expulsa la imagen.
-13. Limpia los datos de prueba de producción: Supabase, proyecto actual > **Table Editor** > `payments` y luego `students`, borra las filas inventadas. No toques `gym_profile` ni `gym_classes` salvo que también tengan datos de prueba.
+    Comprueba que los dos archivos existen y pesan más de 0 bytes, y expulsa la imagen. No borres ni renombres copias anteriores salvo por la retención de arriba.
+13. Limpia los datos de prueba de producción, en este orden: Supabase, proyecto actual > **Table Editor** > `payments` y luego `students`, borra las filas inventadas (así ninguna ficha sigue apuntando con `auth_user_id` a una cuenta de prueba). Después, **Authentication > Users**: borra las cuentas de prueba o de auditoría que no sean del staff real. Si al borrar una cuenta Supabase da un error de clave foránea, queda una ficha que la usa: búscala en `students` por `auth_user_id` y bórrala o vacía ese campo antes. No toques `gym_profile` ni `gym_classes` salvo que también tengan datos de prueba.
 14. UptimeRobot > crea cuenta Free > **New monitor** > HTTP(s): uno para `/health` de la API de producción y otro para la URL de Production del front, intervalo de 5 minutos, alerta a tu email.
-15. Ejecuta en producción las migraciones nuevas de los PRs de esta semana, solo después de probarlas en desarrollo y de la copia del paso 12. Crea la cuenta admin del dueño del gimnasio (Authentication > Users > Add user, más el permiso `admin` por el mismo procedimiento manual). Importa el CSV de alumnos según `apps/boxing-gym-api/specs/students.md` y haz otra copia (paso 12) justo después.
-16. Antes de que el admin del panel meta alumnos reales, confirma con el gimnasio los puntos de la sección RGPD que bloquean: información a alumnos y tutores, consentimiento del tutor y contrato de encargado.
+15. Antes de cargar ningún dato real (importación o alta desde el panel), confirma con el gimnasio los puntos de la sección RGPD que bloquean: información a alumnos y tutores, consentimiento del tutor y contrato de encargado. Si alguno no está resuelto, para aquí.
+16. Ejecuta en producción las migraciones nuevas de los PRs de esta semana, solo después de probarlas en desarrollo y de la copia del paso 12. Crea la cuenta admin del dueño del gimnasio (Authentication > Users > Add user, más el permiso `admin` por el mismo procedimiento manual). Importa el CSV de alumnos siguiendo la sección *Importación inicial desde CSV* de `apps/boxing-gym-api/specs/students.md` (plantilla, requisitos previos, pasos y errores habituales; llega con el PR de la plantilla CSV) y haz otra copia (paso 12) justo después.
 
 ### Después
 
-17. API de desarrollo: Render > **New > Web Service** desde este repo, Root Directory `apps/boxing-gym-api`, Docker, instancia Free, variables del proyecto de desarrollo y `CORS_ORIGINS` con `localhost:4301`. Pon su URL en `API_URL` del entorno Preview de Vercel y redespliega una preview. Si se quiere que cualquier preview funcione sin añadir su URL a mano, hace falta una regex de CORS solo en desarrollo: es un cambio de código y de superficie de ataque, a revisar con el security-auditor.
+17. API de desarrollo: Render > **New > Web Service** desde este repo, Root Directory `apps/boxing-gym-api`, Docker, instancia Free, variables del proyecto de desarrollo y `CORS_ORIGINS` con `localhost:4301`. Pon su URL en `API_URL` del entorno Preview de Vercel y redespliega una preview. Antes de probarla, añade la URL exacta de esa preview a `CORS_ORIGINS` de la API de desarrollo (separada por coma de `localhost:4301`): la API solo acepta orígenes de la lista exacta y cada preview tiene su propia URL, así que hay que repetirlo con cada preview que se quiera probar. Si se quiere que cualquier preview funcione sin añadir su URL a mano, hace falta una regex de CORS solo en desarrollo: es un cambio de código y de superficie de ataque, a revisar con el security-auditor.
 18. Copia de producción cada domingo (paso 12) y una prueba de restauración al mes en un Postgres local desechable (por ejemplo un contenedor que se borra después), nunca en el proyecto de desarrollo.
 19. Supabase Pro para producción (25 USD/mes) en cuanto el panel sea la herramienta de trabajo del gimnasio: copias diarias de 7 días y sin pausa por inactividad. Mientras siga en Free, si el panel no se usa en una semana el proyecto se pausa y se restaura desde el Dashboard con un botón.
 20. Decidir el front: Vercel Pro (20 USD/mes) o mover a Render Static Site (gratis), por la restricción de uso no comercial de Hobby. Registrar la decisión en un ADR.
