@@ -97,7 +97,7 @@ Dominio primero, sin interfaz. T-01 a T-05 deben estar en verde antes de empezar
 | Id | Tarea | Criterio de aceptación |
 |---|---|---|
 | T-01 (hecha) | Tipos, presets y `validateCriterion` | Defectos 2/10/120; valores fuera de rango devuelven error tipado, nunca excepción |
-| T-02 | Reducer de sesión: `start`, `end`, `undoLast`, `remove`, `recordAlert` | Funciones puras. No permite dos contracciones en curso ni `end < start`. `recordAlert` cumple la parte de `alertShownAt` del caso F |
+| T-02 (hecha) | Reducer de sesión: `createSession`, `startContraction`, `endContraction`, `undoLast`, `removeContraction`, `recordAlert` | Funciones puras. No permite dos contracciones en curso ni `end < start`. `recordAlert` cumple la parte de `alertShownAt` del caso F |
 | T-03 | Estadísticas: último intervalo, intervalo medio y duración media en la última ventana | Con menos de 2 contracciones, el intervalo es `null`, no 0 |
 | T-04 | `evaluateCriterion(contractions, criterion, now)` y `firstMetBetween(contractions, criterion, from, to)` | Pasan los casos A a N (en F, solo el resultado `not-met`) |
 | T-05 | `SessionStore` con adaptador `localStorage` (esquema versionado) | Al reabrir la app se recupera la sesión; un JSON corrupto no rompe el arranque (sesión nueva y aviso) |
