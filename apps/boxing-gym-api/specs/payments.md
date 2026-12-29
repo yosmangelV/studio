@@ -34,7 +34,7 @@
 | `id`             | UUID      | auto            | Generado por Supabase                                                 |
 | `student_id`     | UUID FK   | sí              | Referencia a `students.id`                                            |
 | `type`           | enum      | sí              | `monthly_fee` \| `material`                                           |
-| `period_year`    | int       | solo `monthly_fee` | Año del periodo (ej: 2026). Null si type es `material`             |
+| `period_year`    | int       | solo `monthly_fee` | Año del periodo, 2020-2100 (ej: 2026; el tope 2100 lo valida la API, la base solo exige >= 2020). Null si type es `material` |
 | `period_month`   | int 1–12  | solo `monthly_fee` | Mes del periodo (ej: 8 para agosto). Null si type es `material`    |
 | `amount`         | decimal   | sí              | Importe pagado. Positivo. Puede variar por alumno                     |
 | `payment_method` | enum      | sí              | `cash` \| `transfer` \| `bizum`                                       |
@@ -194,7 +194,7 @@ Resumen del mes para el admin: quién pagó, quién no, quién está en riesgo d
 - `paid`: tiene un pago `monthly_fee` en ese mes.
 - `pending`: sin pago y (el mes consultado es posterior al actual, **o** es el mes actual y hoy es día <= 5, **o** se dio de alta ese mismo mes después del día 5).
 - `overdue`: sin pago y no es `pending` (mes pasado, o mes actual con hoy > 5).
-- `at_risk_of_inactivity`: alumno activo sin pago en el mes consultado, con `months_unpaid >= 2`, cuya `enrollment_date` es anterior o igual al último día del mes anterior y que tiene al menos un pago `monthly_fee` de un periodo anterior al consultado (sin historial no sabemos si debía los meses previos, así que los alumnos importados sin pagos no entran). `months_unpaid` = meses ya vencidos desde su último pago, sin contar ese: es la distancia en meses entre el último mes vencido y el mes de su último pago (último pago en octubre, consulta en enero con hoy > día 5: nov, dic y ene = 3; con hoy <= día 5 enero aún no vence: 2). Un mes está vencido si es pasado, o es el actual y el día de Madrid > `MONTHLY_FEE_DUE_DAY`; el mes de alta tras el día 5 nunca cuenta como vencido. No se calcula para meses futuros. Se obtiene con una sola consulta extra de pagos anteriores, no una por alumno.
+- `at_risk_of_inactivity`: alumno activo sin pago en el mes consultado, con `months_unpaid >= 2`, cuya `enrollment_date` es anterior o igual al último día del mes anterior y que tiene al menos un pago `monthly_fee` de un periodo anterior al consultado (sin historial no sabemos si debía los meses previos, así que los alumnos importados sin pagos no entran). `months_unpaid` = meses ya vencidos desde su último pago, sin contar ese: es la distancia en meses entre el último mes vencido y el mes de su último pago (el conteo empieza tras el último pago o, si es posterior, tras el mes anterior al primer mes exigible por alta: un alta después del día 5 no debe ese mes; último pago en octubre, consulta en enero con hoy > día 5: nov, dic y ene = 3; con hoy <= día 5 enero aún no vence: 2). Un mes está vencido si es pasado, o es el actual y el día de Madrid > `MONTHLY_FEE_DUE_DAY`; el mes de alta tras el día 5 nunca cuenta como vencido. No se calcula para meses futuros. Se obtiene con una sola consulta extra de pagos anteriores, no una por alumno.
 
 **Decisión por defecto (2026-12-28), a confirmar por el propietario:** un alumno que se da de alta después del día 5 de un mes queda `pending` durante todo ese mes, no `overdue`. Desde el mes siguiente se le aplican las reglas normales.
 
@@ -287,7 +287,7 @@ create unique index payments_monthly_unique
 
 ## Fuera de alcance (esta fase)
 
-- **P2, histórico a gran escala:** la consulta de pagos anteriores del resumen lee todas las filas `monthly_fee` previas y las agrupa en Python (paginadas, con tope de seguridad). Con el volumen de un gimnasio basta; si crece, sustituirla por una vista o RPC que devuelva el último periodo pagado por alumno.
+- **P2, histórico a gran escala:** la consulta de pagos anteriores del resumen lee todas las filas `monthly_fee` previas y las agrupa en Python (paginación por clave `id`, con tope de seguridad). Con el volumen de un gimnasio basta; si crece, sustituirla por una vista o RPC que devuelva el último periodo pagado por alumno.
 
 - **Trabajo futuro, selector de alumnos:** `GET /students` no tiene filtro `is_active` ni un lookup mínimo; hoy el selector del panel de pagos trae hasta 100 fichas completas y descarta los inactivos en cliente. Conviene un filtro `is_active` y un lookup ligero `{id, full_name}` (con orden por nombre).
 - **Pendiente, E2E:** los recorridos de usuario `UJ-xx` de pagos con Playwright quedan pendientes de T-00.

@@ -93,19 +93,24 @@ MAX_PAGES = 100
 
 
 def _fetch_all(build_query: Callable[[], Any], page_size: int = PAGE_SIZE) -> list[dict]:
-    """Read every row of a query.
+    """Read every row of a query with keyset pagination.
 
-    `.range()` mutates the postgrest builder (it appends offset/limit), so a fresh builder is
-    built per page. The server may cap rows below `page_size`, so paging only stops on an empty
-    page; the offset advances by the rows actually received.
+    `build_query` must select `id` and order by `id`. Each page is a fresh builder (postgrest
+    builders are mutable) filtered with `id > last_id`, so rows inserted or deleted between pages
+    cannot be skipped or duplicated. The server may cap rows below `page_size`, so paging only
+    stops on an empty page. One extra request beyond MAX_PAGES confirms the end before failing.
     """
     rows: list[dict] = []
-    for _ in range(MAX_PAGES):
-        start = len(rows)
-        page = build_query().range(start, start + page_size - 1).execute().data
+    last_id = None
+    for _ in range(MAX_PAGES + 1):
+        query = build_query()
+        if last_id is not None:
+            query = query.gt("id", last_id)
+        page = query.limit(page_size).execute().data
         if not page:
             return rows
         rows.extend(page)
+        last_id = page[-1]["id"]
     raise RuntimeError("Pagination safety limit reached")
 
 
@@ -202,11 +207,13 @@ def get_summary(period: str) -> dict:
         else:
             overdue.append(entry)
 
-        # Months already due count; a late enrollment month is never due.
+        # Months already due count; a late enrollment month is never due, so counting starts
+        # after the later of the last payment and the month before the first due month.
         last_due = queried if queried_is_due and not grace_after_enrollment else queried - 1
+        first_due = _month_index(enrolled.year, enrolled.month) + (enrolled.day > MONTHLY_FEE_DUE_DAY)
         last = last_paid.get(sid)
         if queried <= current and last is not None and enrolled <= prev_end:
-            months_unpaid = last_due - last
+            months_unpaid = last_due - max(last, first_due - 1)
             if months_unpaid >= 2:
                 at_risk.append({**entry, "months_unpaid": months_unpaid})
 

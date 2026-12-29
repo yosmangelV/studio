@@ -32,7 +32,7 @@ class PaymentMethod(str, Enum):
 class PaymentCreate(BaseModel):
     student_id: UUID
     type: PaymentType
-    period_year: Optional[int] = Field(None, ge=2020)
+    period_year: Optional[int] = Field(None, ge=2020, le=2100)
     period_month: Optional[int] = Field(None, ge=1, le=12)
     amount: float = Field(..., gt=0)
     payment_method: PaymentMethod
