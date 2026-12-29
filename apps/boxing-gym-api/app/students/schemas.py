@@ -4,6 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.students import rules
 from app.students.rules import clean_email, clean_text
 
 
@@ -25,6 +26,13 @@ class _Normalized(BaseModel):
     @classmethod
     def _trim_lower(cls, value: object) -> object:
         return clean_email(value)
+
+    @field_validator("birth_date", mode="after", check_fields=False)
+    @classmethod
+    def _believable_birth_date(cls, value: date | None) -> date | None:
+        if value is not None and not rules.birth_date_in_range(value, rules.today_local()):
+            raise ValueError(f"birth_date must be between {rules.MIN_BIRTH_YEAR}-01-01 and today")
+        return value
 
 
 class StudentBase(_Normalized):
