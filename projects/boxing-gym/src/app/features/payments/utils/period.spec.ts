@@ -1,4 +1,4 @@
-import { currentPeriod, periodLabel, periodLabelFromKey } from './period';
+import { currentPeriod, lowerFirst, monthlyFeeLabel, parsePeriod, periodLabel, periodLabelFromKey } from './period';
 
 describe('period', () => {
   it('keys the current month as YYYY-MM', () => {
@@ -12,5 +12,23 @@ describe('period', () => {
 
   it('labels a YYYY-MM key', () => {
     expect(periodLabelFromKey('2026-03')).toBe('Marzo de 2026');
+  });
+
+  it('parses only complete, in range periods', () => {
+    expect(parsePeriod('2027-01')).toEqual({ year: 2027, month: 1 });
+    for (const bad of ['', '2', '2027-', '2027-1', '2027-13', '2027-00', '1999-05', '2101-01', 'abcd-ef']) {
+      expect(parsePeriod(bad)).toBeNull();
+    }
+  });
+
+  it('gives an empty label for a partial key instead of a wrong month', () => {
+    expect(periodLabelFromKey('2')).toBe('');
+    expect(periodLabelFromKey('2027-')).toBe('');
+    expect(periodLabelFromKey('2027-13')).toBe('');
+  });
+
+  it('builds the monthly fee label with a lower case month', () => {
+    expect(monthlyFeeLabel(2027, 1)).toBe('Mensualidad de enero de 2027');
+    expect(lowerFirst('Enero')).toBe('enero');
   });
 });

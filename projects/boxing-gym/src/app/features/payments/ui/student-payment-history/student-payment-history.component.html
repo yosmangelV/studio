@@ -67,6 +67,7 @@
                 <ds-button
                   variant="danger"
                   size="sm"
+                  [loading]="payment.cancelling"
                   [attr.data-testid]="'payments-history-delete-' + payment.id"
                   (click)="onDelete(payment.id)"
                 >Anular <span class="student-payment-history__sr">{{ 'pago de ' + studentName() + ' del ' }}{{ payment.paid_at | date:'d/MM/yyyy' }}</span></ds-button>

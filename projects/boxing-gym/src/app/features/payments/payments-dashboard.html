@@ -74,6 +74,7 @@
     <app-payment-summary-dashboard
       [summary]="paymentsService.summary()"
       [loading]="paymentsService.summaryLoading()"
+      [cancellingIds]="paymentsService.cancellingIds()"
       (registerPayment)="onShowForm($event)"
       (cancelPayment)="onCancelPayment($event)"
       (viewHistory)="onViewHistory($event)"
@@ -99,6 +100,7 @@
       [payments]="paymentsService.studentPayments()"
       [total]="paymentsService.studentPaymentsTotal()"
       [loading]="paymentsService.historyLoading()"
+      [cancellingIds]="paymentsService.cancellingIds()"
       [studentName]="selectedStudentName()"
       [currentOffset]="historyOffset()"
       (loadMore)="onLoadMore($event)"

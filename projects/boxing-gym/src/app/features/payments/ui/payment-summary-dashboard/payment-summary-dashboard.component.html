@@ -63,6 +63,7 @@
                 <ds-button
                   variant="danger"
                   size="sm"
+                  [loading]="student.cancelling"
                   [attr.data-testid]="'payments-cancel-btn-' + student.payment_id"
                   (click)="onCancel(student)"
                 >Anular <span class="payment-summary-dashboard__sr">{{ 'pago de ' + student.student_name }}</span></ds-button>

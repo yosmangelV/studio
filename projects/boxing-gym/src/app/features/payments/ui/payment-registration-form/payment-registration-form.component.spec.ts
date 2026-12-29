@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/angular';
+import { fireEvent, render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { of } from 'rxjs';
 import { StudentLookupService, StudentOption } from '../../data-access/student-lookup.service';
@@ -113,5 +113,16 @@ describe('PaymentRegistrationFormComponent', () => {
     const { user, cancel } = await setup();
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no month label and does not save while the period is incomplete', async () => {
+    const { user, save } = await setup({ period: '2027-01', prefilledStudent: students[0] });
+    fireEvent.input(screen.getByLabelText('Período'), { target: { value: '2027-' } });
+    await user.type(screen.getByLabelText('Importe (€)'), '45');
+    await user.selectOptions(screen.getByLabelText('Método de pago'), 'Efectivo');
+    await user.click(screen.getByRole('button', { name: 'Guardar pago' }));
+
+    expect(screen.queryByTestId('payments-form-period-label')).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
   });
 });

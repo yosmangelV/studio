@@ -32,13 +32,24 @@ function makePaymentsService() {
     error: signal<string | null>(null),
     saving: signal(false),
     mutationSuccess: signal(0),
+    lastMutationMessage: signal(''),
+    cancellingIds: signal<Record<string, true>>({}),
+    cancelFailure: signal<{ id: string } | null>(null),
     studentPayments: signal([]),
     studentPaymentsTotal: signal(0),
     loadSummary: vi.fn(),
     loadStudentPayments: vi.fn(),
-    createPayment: vi.fn<(payload: PaymentCreate) => void>(),
-    deletePayment: vi.fn(),
+    createPayment: vi.fn<(payload: PaymentCreate, message?: string) => void>(),
+    deletePayment: vi.fn<(id: string, message?: string) => void>(),
   };
+}
+
+type Payments = ReturnType<typeof makePaymentsService>;
+
+/** What the real service does when a request ends: the message of that request, then the bump. */
+function completeMutation(payments: Payments, message: string) {
+  payments.lastMutationMessage.set(message);
+  payments.mutationSuccess.update(n => n + 1);
 }
 
 async function setup() {
@@ -48,7 +59,7 @@ async function setup() {
       const matches = term
         ? allStudents.filter(s => s.name.toLowerCase().includes(term.toLowerCase()))
         : allStudents.slice(0, 100);
-      return of({ options: matches, total: matches.length });
+      return of({ options: matches, total: matches.length, truncated: false });
     },
   };
   await render(PaymentsDashboard, {
@@ -80,14 +91,14 @@ describe('PaymentsDashboard', () => {
   it('opens the registration form on the selected month', async () => {
     const { user } = await setup();
     await changeMonth(user, '2027-01');
-    await user.click(screen.getByTestId('payments-new-btn'));
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
 
     expect(screen.getByTestId('payments-form-period-label')).toHaveTextContent('Mensualidad de enero de 2027');
   });
 
   it('prefills the student when registering from a pending row', async () => {
     const { user } = await setup();
-    await user.click(screen.getByTestId('payments-register-btn-st-3'));
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
 
     expect(screen.getByRole('combobox', { name: 'Alumno' })).toHaveValue('Sam Torres');
   });
@@ -95,7 +106,7 @@ describe('PaymentsDashboard', () => {
   it('can find and register a payment for the 60th active student by name', async () => {
     const { payments, user } = await setup();
     await changeMonth(user, '2027-01');
-    await user.click(screen.getByTestId('payments-new-btn'));
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
 
     await user.type(screen.getByRole('combobox', { name: 'Alumno' }), 'Student 060');
     await user.click(await screen.findByRole('option', { name: 'Student 060' }));
@@ -105,18 +116,19 @@ describe('PaymentsDashboard', () => {
 
     expect(payments.createPayment).toHaveBeenCalledWith(
       expect.objectContaining({ student_id: 'st-60', period_year: 2027, period_month: 1, amount: 45 }),
+      expect.any(String),
     );
   });
 
   it('confirms the saved payment with the student and month, and returns to the summary', async () => {
     const { payments, user } = await setup();
     await changeMonth(user, '2027-01');
-    await user.click(screen.getByTestId('payments-register-btn-st-3'));
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
     await user.type(screen.getByLabelText('Importe (€)'), '45');
     await user.selectOptions(screen.getByLabelText('Método de pago'), 'Efectivo');
     await user.click(screen.getByRole('button', { name: 'Guardar pago' }));
 
-    payments.mutationSuccess.set(1);
+    completeMutation(payments, payments.createPayment.mock.calls[0][1] ?? '');
 
     await waitFor(() =>
       expect(screen.getByTestId('payments-success')).toHaveTextContent(
@@ -129,12 +141,12 @@ describe('PaymentsDashboard', () => {
 
   it('names the month saved in the payment when the admin changes it in the form', async () => {
     const { payments, user } = await setup();
-    await user.click(screen.getByTestId('payments-register-btn-st-3'));
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
     fireEvent.input(screen.getByLabelText('Período'), { target: { value: '2027-02' } });
     await user.type(screen.getByLabelText('Importe (€)'), '45');
     await user.selectOptions(screen.getByLabelText('Método de pago'), 'Efectivo');
     await user.click(screen.getByRole('button', { name: 'Guardar pago' }));
-    payments.mutationSuccess.set(1);
+    completeMutation(payments, payments.createPayment.mock.calls[0][1] ?? '');
 
     await waitFor(() =>
       expect(screen.getByTestId('payments-success')).toHaveTextContent('mensualidad de febrero de 2027'),
@@ -143,11 +155,11 @@ describe('PaymentsDashboard', () => {
 
   it('loads once and keeps focus on the month selector when changing month after a save', async () => {
     const { payments, user } = await setup();
-    await user.click(screen.getByTestId('payments-register-btn-st-3'));
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
     await user.type(screen.getByLabelText('Importe (€)'), '45');
     await user.selectOptions(screen.getByLabelText('Método de pago'), 'Efectivo');
     await user.click(screen.getByRole('button', { name: 'Guardar pago' }));
-    payments.mutationSuccess.set(1);
+    completeMutation(payments, payments.createPayment.mock.calls[0][1] ?? '');
     await screen.findByTestId('payments-success');
     payments.loadSummary.mockClear();
 
@@ -156,6 +168,57 @@ describe('PaymentsDashboard', () => {
     await waitFor(() => expect(payments.loadSummary).toHaveBeenCalledWith('2027-03'));
     expect(payments.loadSummary).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Seleccionar mes')).toHaveFocus();
+  });
+
+  it('announces the payment that finished when two cancellations overlap', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const paid = (id: string, name: string) => ({ payment_id: id, student_id: `s-${id}`, student_name: name, paid_at: '2027-01-05T10:00:00Z', amount: 10, payment_method: 'cash' as const });
+    const { payments, user } = await setup();
+    payments.summary.set({ ...summary, paid: [paid('p-a', 'Alex Marsh'), paid('p-b', 'Robin Vale')] });
+
+    await user.click(await screen.findByRole('button', { name: /Anular pago de Alex Marsh/ }));
+    await user.click(screen.getByRole('button', { name: /Anular pago de Robin Vale/ }));
+    expect(payments.deletePayment).toHaveBeenNthCalledWith(1, 'p-a', 'Pago anulado: Alex Marsh.');
+    expect(payments.deletePayment).toHaveBeenNthCalledWith(2, 'p-b', 'Pago anulado: Robin Vale.');
+
+    completeMutation(payments, 'Pago anulado: Alex Marsh.');
+
+    await waitFor(() => expect(screen.getByTestId('payments-success')).toHaveTextContent('Alex Marsh'));
+    confirmSpy.mockRestore();
+  });
+
+  it('announces that a cancellation started, and puts focus back on its button if it fails', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { payments, user } = await setup();
+    payments.summary.set({
+      ...summary,
+      paid: [{ payment_id: 'p-a', student_id: 's-a', student_name: 'Alex Marsh', paid_at: '2027-01-05T10:00:00Z', amount: 10, payment_method: 'cash' }],
+    });
+    payments.lastMutationMessage.set('');
+
+    await user.click(await screen.findByRole('button', { name: /Anular pago de Alex Marsh/ }));
+    expect(screen.getByTestId('payments-success')).toHaveTextContent('Anulando pago de Alex Marsh...');
+
+    // A failed request: the button was disabled while loading, so focus had dropped to body.
+    (document.activeElement as HTMLElement | null)?.blur();
+    payments.cancelFailure.set({ id: 'p-a' });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Anular pago de Alex Marsh/ })).toHaveFocus());
+    expect(screen.queryByTestId('payments-success')).not.toBeInTheDocument();
+    confirmSpy.mockRestore();
+  });
+
+  it('clears the previous confirmation when a new payment is saved', async () => {
+    const { payments, user } = await setup();
+    completeMutation(payments, 'Pago anulado: Old Name.');
+    await screen.findByText('Pago anulado: Old Name.');
+
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
+    await user.type(screen.getByLabelText('Importe (€)'), '45');
+    await user.selectOptions(screen.getByLabelText('Método de pago'), 'Efectivo');
+    await user.click(screen.getByRole('button', { name: 'Guardar pago' }));
+
+    expect(screen.queryByText('Pago anulado: Old Name.')).not.toBeInTheDocument();
   });
 
   it('shows the API error when loading fails', async () => {

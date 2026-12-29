@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { ButtonComponent, FormFieldComponent } from 'design-system';
 import {
   PaymentCreate,
@@ -24,7 +24,12 @@ import {
 } from '../../../../core/api/payments.service';
 import { StudentOption } from '../../data-access/student-lookup.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
-import { periodLabelFromKey } from '../../utils/period';
+import { PAYMENT_METHOD_LABELS, PAYMENT_TYPE_LABELS } from '../../utils/payment-labels';
+import { monthlyFeeLabel as formatMonthlyFee, parsePeriod } from '../../utils/period';
+
+/** A period must be a complete, in range 'YYYY-MM' (browsers without type=month allow free text). */
+const validPeriod: ValidatorFn = control =>
+  parsePeriod(control.value as string | null) ? null : { period: true };
 
 export interface PaymentSaveEvent {
   payload: PaymentCreate;
@@ -54,16 +59,9 @@ export class PaymentRegistrationFormComponent implements OnInit {
   protected readonly paymentTypes: PaymentType[]   = ['monthly_fee', 'material'];
   protected readonly paymentMethods: PaymentMethod[] = ['cash', 'transfer', 'bizum'];
 
-  protected readonly typeLabels: Record<PaymentType, string> = {
-    monthly_fee: 'Mensualidad',
-    material:    'Material',
-  };
+  protected readonly typeLabels = PAYMENT_TYPE_LABELS;
 
-  protected readonly methodLabels: Record<PaymentMethod, string> = {
-    cash:     'Efectivo',
-    transfer: 'Transferencia',
-    bizum:    'Bizum',
-  };
+  protected readonly methodLabels = PAYMENT_METHOD_LABELS;
 
   protected readonly selectedType = signal<PaymentType>('monthly_fee');
   protected readonly isMonthlyFee = computed(() => this.selectedType() === 'monthly_fee');
@@ -72,7 +70,7 @@ export class PaymentRegistrationFormComponent implements OnInit {
     // null = nothing chosen yet, matching the [ngValue]="null" prompt options.
     student_id:     this.fb.control<string | null>(null, Validators.required),
     type:           ['monthly_fee' as PaymentType, Validators.required],
-    period:         ['', Validators.required],
+    period:         ['', validPeriod],
     amount:         [null as number | null, [Validators.required, Validators.min(0.01)]],
     payment_method: this.fb.control<PaymentMethod | null>(null, Validators.required),
     notes:          [''],
@@ -90,10 +88,8 @@ export class PaymentRegistrationFormComponent implements OnInit {
 
   /** "Mensualidad de enero de 2027": what will be saved, stated before saving. */
   protected readonly monthlyFeeLabel = computed(() => {
-    const period = this.formPeriod();
-    if (!period) return '';
-    const label = periodLabelFromKey(period);
-    return `Mensualidad de ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+    const period = parsePeriod(this.formPeriod());
+    return period ? formatMonthlyFee(period.year, period.month) : '';
   });
 
   constructor() {
@@ -131,7 +127,7 @@ export class PaymentRegistrationFormComponent implements OnInit {
       } else {
         notesControl.clearValidators();
         notesControl.reset('');
-        periodControl.setValidators(Validators.required);
+        periodControl.setValidators(validPeriod);
         periodControl.setValue(this.period());
       }
       notesControl.updateValueAndValidity();

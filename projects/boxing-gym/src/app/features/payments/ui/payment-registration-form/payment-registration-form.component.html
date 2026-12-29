@@ -45,9 +45,11 @@
 
   <!-- Período (solo mensualidad) -->
   @if (isMonthlyFee()) {
-    <p class="payment-registration-form__period-summary" data-testid="payments-form-period-label">
-      {{ monthlyFeeLabel() }}
-    </p>
+    @if (monthlyFeeLabel()) {
+      <p class="payment-registration-form__period-summary" data-testid="payments-form-period-label">
+        {{ monthlyFeeLabel() }}
+      </p>
+    }
     <ds-form-field
       label="Período"
       inputId="pay-period"
@@ -57,6 +59,7 @@
       <input
         class="payment-registration-form__native-input"
         id="pay-period"
+        [attr.aria-invalid]="form.controls.period.touched && form.controls.period.invalid"
         type="month"
         aria-required="true"
         pattern="\d{4}-\d{2}"
@@ -78,6 +81,7 @@
     <input
       class="payment-registration-form__native-input"
       id="pay-amount"
+        [attr.aria-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
       #amountInput
       type="number"
       aria-required="true"
@@ -100,6 +104,7 @@
     <select
       class="payment-registration-form__select"
       id="pay-method"
+        [attr.aria-invalid]="form.controls.payment_method.touched && form.controls.payment_method.invalid"
       aria-required="true"
       aria-describedby="pay-required-note"
       formControlName="payment_method"
@@ -122,6 +127,7 @@
     <textarea
       class="payment-registration-form__textarea"
       id="pay-notes"
+        [attr.aria-invalid]="form.controls.notes.touched && form.controls.notes.invalid"
       [attr.aria-required]="!isMonthlyFee()"
       formControlName="notes"
       [placeholder]="isMonthlyFee() ? 'Opcional…' : 'Descripción del material (obligatorio)'"

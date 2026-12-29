@@ -11,6 +11,8 @@ import {
   untracked,
   viewChild,
   ElementRef,
+  Injector,
+  afterNextRender,
 } from '@angular/core';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import {
@@ -27,7 +29,7 @@ interface LookupState {
   result: StudentLookupResult;
 }
 
-const EMPTY_RESULT: StudentLookupResult = { options: [], total: 0 };
+const EMPTY_RESULT: StudentLookupResult = { options: [], total: 0, truncated: false };
 
 /**
  * Searchable student picker (ARIA 1.2 editable combobox with a listbox popup).
@@ -44,6 +46,8 @@ const EMPTY_RESULT: StudentLookupResult = { options: [], total: 0 };
 })
 export class StudentPickerComponent {
   private readonly lookup = inject(StudentLookupService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly inputId = input('student-picker');
   readonly invalid = input(false);
@@ -106,7 +110,7 @@ export class StudentPickerComponent {
   /** The popup is only expanded when it has something to show. */
   protected readonly expanded = computed(() => this.open() && this.rows().length > 0);
 
-  protected readonly truncated = computed(() => this.state().result.total > this.state().result.options.length);
+  protected readonly truncated = computed(() => this.state().result.truncated);
 
   protected readonly emptyMessage = computed(() =>
     this.error() ? 'No se pudieron cargar los alumnos.' : 'Sin resultados.',
@@ -124,6 +128,16 @@ export class StudentPickerComponent {
   });
 
   constructor() {
+    // Keep the option reached with the arrow keys in view, wrapping from first to last included.
+    effect(() => {
+      const id = this.activeOptionId();
+      if (!id) return;
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' }),
+        { injector: this.injector },
+      );
+    });
+
     // New results invalidate the highlighted option.
     effect(() => {
       this.options();

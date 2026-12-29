@@ -16,14 +16,10 @@ import { Plus } from 'lucide-angular';
 import { ButtonComponent } from 'design-system';
 import { StudentOption } from './data-access/student-lookup.service';
 import { PaymentsService } from './data-access/payments.service';
-import { currentPeriod, periodLabel, periodLabelFromKey } from './utils/period';
+import { currentPeriod, lowerFirst, monthlyFeeLabel, parsePeriod, periodLabelFromKey } from './utils/period';
 import { PaymentRegistrationFormComponent, PaymentSaveEvent } from './ui/payment-registration-form/payment-registration-form.component';
 import { CancelPaymentRequest, PaymentSummaryDashboardComponent, RegisterPaymentRequest } from './ui/payment-summary-dashboard/payment-summary-dashboard.component';
 import { StudentPaymentHistoryComponent } from './ui/student-payment-history/student-payment-history.component';
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
 
 type DashboardMode = 'summary' | 'form' | 'history';
 
@@ -56,6 +52,7 @@ export default class PaymentsDashboard {
   private openerTestId: string | null = null;
   /** Mutations already handled: the counter may be above 0 when the page is entered. */
   private seenMutations = this.paymentsService.mutationSuccess();
+  private seenCancelFailure = this.paymentsService.cancelFailure();
 
   protected readonly mode               = signal<DashboardMode>('summary');
   protected readonly selectedStudentId  = signal<string | null>(null);
@@ -63,7 +60,6 @@ export default class PaymentsDashboard {
   protected readonly prefilledStudent  = signal<StudentOption | null>(null);
   /** Announced politely after a save or a cancel, so the admin knows what was recorded. */
   protected readonly successMessage   = signal('');
-  private readonly pendingMessage    = signal('');
   protected readonly historyOffset      = signal(0);
 
   protected readonly selectedPeriod = signal(currentPeriod());
@@ -86,6 +82,13 @@ export default class PaymentsDashboard {
     // Only a new mutation reacts: a counter already above 0 when the page opens, or a month
     // change after a save, must not reload the summary again or move focus.
     effect(() => {
+      const failure = this.paymentsService.cancelFailure();
+      if (!failure || failure === this.seenCancelFailure) return;
+      this.seenCancelFailure = failure;
+      untracked(() => this.onCancelFailed(failure.id));
+    });
+
+    effect(() => {
       const count = this.paymentsService.mutationSuccess();
       if (count <= this.seenMutations) return;
       this.seenMutations = count;
@@ -93,10 +96,22 @@ export default class PaymentsDashboard {
     });
   }
 
+  private onCancelFailed(paymentId: string): void {
+    // A failed cancellation leaves the row's button disabled-then-enabled: focus must not stay on body.
+    this.successMessage.set('');
+    this.focusAfterRender(() => {
+      const wanted = [`payments-cancel-btn-${paymentId}`, `payments-history-delete-${paymentId}`];
+      const hosts = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('ds-button[data-testid]'));
+      const host = hosts.find(el => wanted.includes(el.dataset['testid'] ?? ''));
+      const button = host?.querySelector('button');
+      if (button?.isConnected) button.focus();
+      else this.focusTitle();
+    });
+  }
+
   private onMutationSuccess(): void {
     this.paymentsService.loadSummary(this.selectedPeriod());
-    this.successMessage.set(this.pendingMessage());
-    this.pendingMessage.set('');
+    this.successMessage.set(this.paymentsService.lastMutationMessage());
     const currentMode      = this.mode();
     const currentStudentId = this.selectedStudentId();
     if (currentMode === 'form') {
@@ -114,7 +129,7 @@ export default class PaymentsDashboard {
 
   protected onPeriodChange(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    if (value) {
+    if (value && parsePeriod(value)) {
       this.successMessage.set('');
       this.selectedPeriod.set(value);
     }
@@ -143,15 +158,14 @@ export default class PaymentsDashboard {
     const { type, period_year: year, period_month: month } = event.payload;
     // The month comes from the saved payment: the form lets the admin change it.
     const label = type === 'monthly_fee' && year && month
-      ? `mensualidad de ${lowerFirst(periodLabel(year, month))}`
+      ? lowerFirst(monthlyFeeLabel(year, month))
       : 'material';
-    this.pendingMessage.set(`Pago registrado: ${event.studentName}, ${label}.`);
-    this.paymentsService.createPayment(event.payload);
+    this.successMessage.set('');
+    this.paymentsService.createPayment(event.payload, `Pago registrado: ${event.studentName}, ${label}.`);
   }
 
   protected onCancel(): void {
     this.mode.set('summary');
-    this.pendingMessage.set('');
     this.prefilledStudent.set(null);
     this.focusAfterRender(() => this.restoreOpenerFocus());
   }
@@ -169,13 +183,13 @@ export default class PaymentsDashboard {
   }
 
   protected onDeletePayment(id: string): void {
-    this.pendingMessage.set('Pago anulado.');
-    this.paymentsService.deletePayment(id);
+    this.successMessage.set(`Anulando pago de ${this.selectedStudentName()}...`);
+    this.paymentsService.deletePayment(id, 'Pago anulado.');
   }
 
   protected onCancelPayment(request: CancelPaymentRequest): void {
-    this.pendingMessage.set(`Pago anulado: ${request.studentName}.`);
-    this.paymentsService.deletePayment(request.paymentId);
+    this.successMessage.set(`Anulando pago de ${request.studentName}...`);
+    this.paymentsService.deletePayment(request.paymentId, `Pago anulado: ${request.studentName}.`);
   }
 
   private focusAfterRender(focus: () => void): void {

@@ -15,13 +15,15 @@ import {
 } from '@angular/core';
 import { X } from 'lucide-angular';
 import { ButtonComponent } from 'design-system';
-import { PaymentMethod, PaymentResponse, PaymentType } from '../../../../core/api/payments.service';
+import { PaymentResponse } from '../../../../core/api/payments.service';
+import { PAYMENT_METHOD_LABELS, PAYMENT_TYPE_LABELS } from '../../utils/payment-labels';
 import { periodLabel } from '../../utils/period';
 
 const PAGE_SIZE = 20;
 
 interface DisplayPayment extends PaymentResponse {
   periodLabel: string;
+  cancelling: boolean;
 }
 
 @Component({
@@ -40,6 +42,7 @@ export class StudentPaymentHistoryComponent {
   readonly loading       = input(false);
   readonly studentName   = input('');
   readonly currentOffset = input(0);
+  readonly cancellingIds = input<Readonly<Record<string, true>>>({});
 
   readonly loadMore      = output<{ limit: number; offset: number }>();
   readonly deletePayment = output<string>();
@@ -52,23 +55,16 @@ export class StudentPaymentHistoryComponent {
   private pendingFocusIndex: number | null = null;
 
   protected readonly displayPayments = computed<DisplayPayment[]>(() =>
-    this.payments().map(p => ({ ...p, periodLabel: this.toPeriodLabel(p) })),
+    this.payments().map(p => ({ ...p, periodLabel: this.toPeriodLabel(p), cancelling: !!this.cancellingIds()[p.id] })),
   );
 
   protected readonly hasMore = computed(
     () => this.currentOffset() + PAGE_SIZE < this.total(),
   );
 
-  protected readonly typeLabels: Record<PaymentType, string> = {
-    monthly_fee: 'Mensualidad',
-    material:    'Material',
-  };
+  protected readonly typeLabels = PAYMENT_TYPE_LABELS;
 
-  protected readonly methodLabels: Record<PaymentMethod, string> = {
-    cash:     'Efectivo',
-    transfer: 'Transferencia',
-    bizum:    'Bizum',
-  };
+  protected readonly methodLabels = PAYMENT_METHOD_LABELS;
 
   constructor() {
     effect(() => {
@@ -91,6 +87,9 @@ export class StudentPaymentHistoryComponent {
   private focusAfterLoadMore(firstNewIndex: number): void {
     const root = this.host.nativeElement;
     const button = root.querySelector<HTMLElement>('[data-testid="payments-history-load-more"] button');
+    // The user may have moved on while the page loaded: only reclaim focus if it was lost.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== button) return;
     const row = root.querySelectorAll<HTMLElement>('tbody tr')[firstNewIndex];
     (button ?? row ?? this.heading()?.nativeElement)?.focus();
   }
@@ -108,6 +107,7 @@ export class StudentPaymentHistoryComponent {
   }
 
   protected onDelete(id: string): void {
+    if (this.cancellingIds()[id]) return;
     if (!confirm('¿Anular este pago? El alumno volverá a aparecer como sin pagar en ese mes.')) {
       return;
     }

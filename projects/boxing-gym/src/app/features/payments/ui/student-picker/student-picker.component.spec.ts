@@ -12,7 +12,7 @@ function makeStudents(count: number): StudentOption[] {
 }
 
 function result(options: StudentOption[], total = options.length): StudentLookupResult {
-  return { options, total };
+  return { options, total, truncated: total > options.length };
 }
 
 async function setup(
@@ -174,5 +174,21 @@ describe('StudentPickerComponent', () => {
 
     await waitFor(() => expect(searchSpy).toHaveBeenCalledWith('Student 060'));
     expect(studentSelected).toHaveBeenCalledWith(expect.objectContaining({ id: 'id-60', name: 'Student 060' }));
+  });
+
+  it('scrolls the active option into view with the arrow keys, also when wrapping to the last one', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { user } = await setup(() => of(result(makeStudents(3))));
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByRole('option', { name: 'Student 001' });
+
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' }));
+    scrollIntoView.mockClear();
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' }));
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[2].id);
   });
 });

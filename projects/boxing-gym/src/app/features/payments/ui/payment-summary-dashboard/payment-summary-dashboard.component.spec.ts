@@ -19,11 +19,11 @@ const summary: PaymentSummaryResponse = {
   at_risk_of_inactivity: [{ student_id: 'st-4', student_name: 'Kim Rowe', months_unpaid: 3 }],
 };
 
-async function setup(inputs: { summary?: PaymentSummaryResponse | null; loading?: boolean } = { summary }) {
+async function setup(inputs: { summary?: PaymentSummaryResponse | null; loading?: boolean; cancellingIds?: Record<string, true> } = { summary }) {
   const cancelPayment = vi.fn();
   const registerPayment = vi.fn();
   const view = await render(PaymentSummaryDashboardComponent, {
-    componentInputs: { summary: inputs.summary ?? null, loading: inputs.loading ?? false },
+    componentInputs: { summary: inputs.summary ?? null, loading: inputs.loading ?? false, cancellingIds: inputs.cancellingIds ?? {} },
     on: { cancelPayment, registerPayment },
   });
   return { ...view, cancelPayment, registerPayment, user: userEvent.setup() };
@@ -70,7 +70,7 @@ describe('PaymentSummaryDashboardComponent', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { user, cancelPayment } = await setup();
 
-    await user.click(screen.getByTestId('payments-cancel-btn-pay-2'));
+    await user.click(screen.getByRole('button', { name: /Anular pago de Robin Vale/ }));
 
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Robin Vale'));
     expect(cancelPayment).toHaveBeenCalledWith({ paymentId: 'pay-2', studentName: 'Robin Vale' });
@@ -81,7 +81,7 @@ describe('PaymentSummaryDashboardComponent', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { user, cancelPayment } = await setup();
 
-    await user.click(screen.getByTestId('payments-cancel-btn-pay-1'));
+    await user.click(screen.getByRole('button', { name: /Anular pago de Alex Marsh/ }));
 
     expect(cancelPayment).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
@@ -89,7 +89,7 @@ describe('PaymentSummaryDashboardComponent', () => {
 
   it('emits the student when registering a payment from the pending list', async () => {
     const { user, registerPayment } = await setup();
-    await user.click(screen.getByTestId('payments-register-btn-st-3'));
+    await user.click(screen.getByRole('button', { name: /Registrar pago de Sam Torres/ }));
     expect(registerPayment).toHaveBeenCalledWith({ studentId: 'st-3', studentName: 'Sam Torres' });
   });
 
@@ -107,5 +107,17 @@ describe('PaymentSummaryDashboardComponent', () => {
     await setup({ summary: { ...summary, paid: [], total_amount: 0 } });
     expect(screen.getByText('Sin pagos este mes.')).toBeInTheDocument();
     expect(screen.getByTestId('payments-count-paid')).toHaveTextContent('0');
+  });
+
+  it('disables the cancel button of a payment that is being cancelled and does not emit twice', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, cancelPayment } = await setup({ summary, cancellingIds: { 'pay-1': true } });
+
+    const busy = screen.getByRole('button', { name: /Anular pago de Alex Marsh/ });
+    expect(busy).toBeDisabled();
+    await user.click(busy);
+    expect(cancelPayment).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Anular pago de Robin Vale/ })).toBeEnabled();
+    confirmSpy.mockRestore();
   });
 });

@@ -4,12 +4,12 @@
   &__input {
     width: 100%;
     min-height: var(--size-touch-target);
-    padding: 0.5rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--color-text-primary);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     outline: none; // a11y-ok: :focus-visible sets a --color-border-focus border
 
     &:focus-visible {
@@ -26,8 +26,8 @@
     position: absolute;
     inset-inline: 0;
     z-index: 10;
-    margin: 0.25rem 0 0;
-    padding: 0.25rem;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-1);
     max-height: 16rem;
     overflow-y: auto;
     list-style: none;
@@ -46,9 +46,9 @@
     display: flex;
     align-items: center;
     min-height: var(--size-touch-target);
-    padding: 0.5rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     color: var(--color-text-primary);
   }
 
@@ -75,15 +75,15 @@
     position: absolute;
     inset-inline: 0;
     z-index: 10;
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text-secondary);
   }
 
   &__hint {
-    margin: 0.25rem 0 0;
-    font-size: 0.8125rem;
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
 

@@ -2,7 +2,8 @@ import { CurrencyPipe, DatePipe, I18nPluralPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { CircleCheck, Hourglass, LucideAngularModule, Siren, TriangleAlert } from 'lucide-angular';
 import { BadgeComponent, ButtonComponent, PaginationComponent } from 'design-system';
-import { AtRiskStudentInfo, PaidStudentInfo, PaymentMethod, PaymentSummaryResponse, UnpaidStudentInfo } from '../../../../core/api/payments.service';
+import { AtRiskStudentInfo, PaidStudentInfo, PaymentSummaryResponse, UnpaidStudentInfo } from '../../../../core/api/payments.service';
+import { PAYMENT_METHOD_LABELS } from '../../utils/payment-labels';
 
 const PAGE_SIZE = 10;
 
@@ -29,16 +30,14 @@ export class PaymentSummaryDashboardComponent {
 
   readonly summary = input<PaymentSummaryResponse | null>(null);
   readonly loading = input(false);
+  /** Payment ids whose cancellation is in flight. */
+  readonly cancellingIds = input<Readonly<Record<string, true>>>({});
 
   readonly registerPayment = output<RegisterPaymentRequest>();
   readonly viewHistory     = output<{ studentId: string; studentName: string }>();
   readonly cancelPayment   = output<CancelPaymentRequest>();
 
-  protected readonly methodLabels: Record<PaymentMethod, string> = {
-    cash:     'Efectivo',
-    transfer: 'Transferencia',
-    bizum:    'Bizum',
-  };
+  protected readonly methodLabels = PAYMENT_METHOD_LABELS;
 
   protected readonly paid    = computed(() => this.summary()?.paid                  ?? []);
   protected readonly pending = computed(() => this.summary()?.pending               ?? []);
@@ -57,7 +56,12 @@ export class PaymentSummaryDashboardComponent {
   protected readonly overduePages = computed(() => Math.ceil(this.overdue().length / PAGE_SIZE));
   protected readonly atRiskPages  = computed(() => Math.ceil(this.atRisk().length  / PAGE_SIZE));
 
-  protected readonly paidSlice    = computed(() => this.paid()   .slice((this.paidPage()    - 1) * PAGE_SIZE, this.paidPage()    * PAGE_SIZE));
+  protected readonly paidSlice    = computed(() => {
+    const cancelling = this.cancellingIds();
+    return this.paid()
+      .slice((this.paidPage() - 1) * PAGE_SIZE, this.paidPage() * PAGE_SIZE)
+      .map(student => ({ ...student, cancelling: !!cancelling[student.payment_id] }));
+  });
   protected readonly pendingSlice = computed(() => this.pending().slice((this.pendingPage() - 1) * PAGE_SIZE, this.pendingPage() * PAGE_SIZE));
   protected readonly overdueSlice = computed(() => this.overdue().slice((this.overduePage() - 1) * PAGE_SIZE, this.overduePage() * PAGE_SIZE));
   protected readonly atRiskSlice  = computed(() => this.atRisk() .slice((this.atRiskPage()  - 1) * PAGE_SIZE, this.atRiskPage()  * PAGE_SIZE));
@@ -78,6 +82,7 @@ export class PaymentSummaryDashboardComponent {
   }
 
   protected onCancel(payment: PaidStudentInfo): void {
+    if (this.cancellingIds()[payment.payment_id]) return;
     if (!confirm(`¿Anular el pago de ${payment.student_name}? Volverá a aparecer como sin pagar en este mes.`)) {
       return;
     }
