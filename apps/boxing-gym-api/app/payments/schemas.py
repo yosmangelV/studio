@@ -1,6 +1,21 @@
 from enum import Enum
-from typing import List, Optional
-from pydantic import BaseModel, Field, model_validator
+import re
+from typing import Annotated, List, Optional
+from uuid import UUID
+from pydantic import AfterValidator, BaseModel, Field, model_validator
+
+
+_PERIOD_RE = re.compile(r"(\d{4})-(\d{2})", re.ASCII)
+
+
+def _validate_period(value: str) -> str:
+    match = _PERIOD_RE.fullmatch(value)
+    if not match or not 2020 <= int(match.group(1)) <= 2100 or not 1 <= int(match.group(2)) <= 12:
+        raise ValueError("period must be YYYY-MM with year 2020-2100 and month 01-12")
+    return value
+
+
+Period = Annotated[str, AfterValidator(_validate_period)]
 
 
 class PaymentType(str, Enum):
@@ -15,9 +30,9 @@ class PaymentMethod(str, Enum):
 
 
 class PaymentCreate(BaseModel):
-    student_id: str
+    student_id: UUID
     type: PaymentType
-    period_year: Optional[int] = Field(None, ge=2020)
+    period_year: Optional[int] = Field(None, ge=2020, le=2100)
     period_month: Optional[int] = Field(None, ge=1, le=12)
     amount: float = Field(..., gt=0)
     payment_method: PaymentMethod
@@ -56,10 +71,12 @@ class PaginatedPayments(BaseModel):
 
 
 class PaidStudentInfo(BaseModel):
+    payment_id: str
     student_id: str
     student_name: str
     paid_at: str
     amount: float
+    payment_method: PaymentMethod
 
 
 class UnpaidStudentInfo(BaseModel):
@@ -75,6 +92,7 @@ class AtRiskStudentInfo(BaseModel):
 
 class PaymentSummaryResponse(BaseModel):
     period: str
+    total_amount: float
     paid: List[PaidStudentInfo]
     pending: List[UnpaidStudentInfo]
     overdue: List[UnpaidStudentInfo]

@@ -1,7 +1,7 @@
 [project]
 name = "boxing-gym-api"
 version = "0.1.0"
-description = "Backend de gestión para escuela de boxeo — FastAPI + Supabase"
+description = "Backend de gestión para escuela de boxeo: FastAPI + Supabase"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.124.4",
@@ -11,6 +11,7 @@ dependencies = [
     "python-dotenv>=1.0.1",
     "supabase>=2.6.0",
     "uvicorn[standard]>=0.33.0",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]
