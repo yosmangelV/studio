@@ -109,8 +109,19 @@ export function recordAlert(session: Session, status: CriterionStatus): Session 
   return { ...session, alertShownAt: status.since };
 }
 
-/** Checks the session invariants. Safe on untrusted input (e.g. parsed storage). Never throws. */
+/**
+ * Checks the session invariants. Safe on untrusted input (e.g. parsed storage). Never throws:
+ * a getter or a Proxy trap that throws while being read makes the value invalid.
+ */
 export function isValidSession(value: unknown): value is Session {
+  try {
+    return checkSession(value);
+  } catch {
+    return false;
+  }
+}
+
+function checkSession(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const { id, contractions, alertShownAt } = value as Partial<Session>;
   if (typeof id !== 'string' || id === '' || !Array.isArray(contractions)) return false;

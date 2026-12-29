@@ -239,6 +239,29 @@ describe('recordAlert (case F, T-02 part)', () => {
 });
 
 describe('isValidSession', () => {
+  it('rejects a value whose getter throws instead of throwing', () => {
+    const value = {
+      get id(): string {
+        throw new Error('boom');
+      },
+      contractions: [],
+      alertShownAt: null,
+    };
+    expect(isValidSession(value)).toBe(false);
+  });
+
+  it('rejects a Proxy that throws on every read instead of throwing', () => {
+    const value = new Proxy(
+      {},
+      {
+        get(): never {
+          throw new Error('boom');
+        },
+      },
+    );
+    expect(isValidSession(value)).toBe(false);
+  });
+
   it('accepts valid sessions', () => {
     expect(isValidSession(createSession('s1'))).toBe(true);
     expect(isValidSession(sessionWith(contractionsAt(T0, [0, 5 * MIN], 45_000, { lastInProgress: true })))).toBe(true);
