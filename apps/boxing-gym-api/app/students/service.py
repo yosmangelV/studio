@@ -19,11 +19,13 @@ INVALID_STUDENT = "Invalid student data"
 EMAIL_TAKEN = "Email already registered"
 EMAIL_HAS_ACCOUNT = "Student has system access; email cannot be removed"
 EMAIL_CHANGE_HAS_ACCOUNT = "Student has system access; email cannot be changed"
+STUDENT_CHANGED = "Student changed during the request; reload and try again"
 AUTH_CREATE_FAILED = "Could not create system user"
 AUTH_UPDATE_FAILED = "Could not update system user"
 HAS_PAYMENTS = "Student has payments; deactivate instead"
 
 PG_CHECK_VIOLATION = "23514"
+PG_NOT_NULL_VIOLATION = "23502"
 PG_UNIQUE_VIOLATION = "23505"
 PG_FOREIGN_KEY_VIOLATION = "23503"
 
@@ -74,6 +76,11 @@ class EmailChangeHasAccountError(StudentError):
     detail = EMAIL_CHANGE_HAS_ACCOUNT
 
 
+class StudentChangedError(StudentError):
+    status_code = 409
+    detail = STUDENT_CHANGED
+
+
 class StudentHasPaymentsError(StudentError):
     status_code = 409
     detail = HAS_PAYMENTS
@@ -95,7 +102,8 @@ def _translate_write_error(error: APIError) -> None:
     code = error.code
     if code == PG_UNIQUE_VIOLATION:
         raise EmailAlreadyExistsError() from error
-    if code == PG_CHECK_VIOLATION:
+    # 23502: an old row with a blank full_name is normalized to NULL by the trigger.
+    if code in (PG_CHECK_VIOLATION, PG_NOT_NULL_VIOLATION):
         raise InvalidStudentError() from error
 
 
@@ -254,14 +262,33 @@ def update_student(student_id: str, payload: StudentUpdate) -> dict | None:
     row: dict | None = None
     if data:
         # With an existing account the row is written first: the database can reject it, Auth cannot.
+        # The write is conditional on the state read above, so a concurrent change (email cleared
+        # while access is granted, or the other way round) updates no row instead of diverging.
+        query = supabase.table(TABLE).update(data).eq("id", student_id)
+        guarded = creates_account or "email" in data
+        if guarded:
+            if has_account:
+                query = query.eq("auth_user_id", current["auth_user_id"])
+            else:
+                query = query.is_("auth_user_id", "null")
+            if creates_account:
+                # The Auth user was created with `effective["email"]`: the stored email must not move.
+                if current.get("email") is None:
+                    query = query.is_("email", "null")
+                else:
+                    query = query.eq("email", current["email"])
         try:
-            response = supabase.table(TABLE).update(data).eq("id", student_id).execute()
+            response = query.execute()
         except APIError as e:
             if new_auth_user_id:
                 _delete_auth_user_quietly(new_auth_user_id)
             _translate_write_error(e)
             raise
         row = response.data[0] if response.data else None
+        if row is None and guarded:
+            if new_auth_user_id:
+                _delete_auth_user_quietly(new_auth_user_id)
+            raise StudentChangedError()
 
     if payload.system_access and has_account:
         try:

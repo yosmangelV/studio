@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from app.config import settings
 
 ADULT_AGE = 18
+MIN_BIRTH_YEAR = 1900
 TRIM_CHARS = " \t\r\n"
 
 
@@ -23,11 +24,20 @@ def is_minor(birth_date: date, on: date) -> bool:
     Matches PostgreSQL `date + interval '18 years'`: a 29 February birthday turns 18 on 28 February
     when the target year is not a leap year.
     """
+    year = birth_date.year + ADULT_AGE
+    if year > date.max.year:
+        # Out of range for `date`: far in the future, so still a minor (never a 500).
+        return True
     try:
-        adult_on = birth_date.replace(year=birth_date.year + ADULT_AGE)
+        adult_on = birth_date.replace(year=year)
     except ValueError:
-        adult_on = birth_date.replace(year=birth_date.year + ADULT_AGE, day=28)
+        adult_on = birth_date.replace(year=year, day=28)
     return adult_on > on
+
+
+def birth_date_in_range(birth_date: date, today: date) -> bool:
+    """A believable birth date: not in the future and not before `MIN_BIRTH_YEAR`."""
+    return MIN_BIRTH_YEAR <= birth_date.year and birth_date <= today
 
 
 def clean_text(value: object) -> object:
