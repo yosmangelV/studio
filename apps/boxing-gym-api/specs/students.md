@@ -314,7 +314,7 @@ Para cargar los alumnos que ya existen. No hay script ni migración con datos: l
 
 ### Plantilla
 
-Ejemplo con datos inventados: `docs/students-import-template.csv` (el archivo llega con T-03, PR #85; no existe todavía en este PR). La primera fila son las cabeceras y deben quedarse **exactamente** así, en este orden:
+Ejemplo con datos inventados: [`docs/students-import-template.csv`](../docs/students-import-template.csv). La primera fila son las cabeceras y deben quedarse **exactamente** así, en este orden:
 
 ```
 full_name,email,phone,birth_date,enrollment_date,level,is_active,weight,guardian_name,guardian_phone,guardian_email
