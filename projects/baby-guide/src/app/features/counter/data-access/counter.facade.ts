@@ -7,6 +7,7 @@ import {
   Criterion,
   CriterionStatus,
   EMPTY_DURATION,
+  EpochMs,
   SESSION_STORE,
   Session,
   SessionResult,
@@ -18,6 +19,7 @@ import {
   formatClock,
   formatDuration,
   newId,
+  recordAlert,
   startContraction,
   undoLast,
 } from '../../../core';
@@ -87,6 +89,15 @@ export class CounterFacade {
         : startContraction(this.sessionState(), newId(), now),
       ending ? 'ended' : 'started',
     );
+  }
+
+  /** Saves that the alert was shown for the criterion met since `since`. */
+  recordAlert(since: EpochMs): void {
+    const current = this.sessionState();
+    const next = recordAlert(current, { kind: 'met', since });
+    if (next === current) return;
+    this.sessionState.set(next);
+    this.persist(next);
   }
 
   /** Removes the most recent contraction, in progress or finished. */
