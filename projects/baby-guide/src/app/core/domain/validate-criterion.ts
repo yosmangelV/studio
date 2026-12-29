@@ -14,9 +14,19 @@ export type CriterionValidation =
 
 const FIELDS = ['minCount', 'windowMin', 'sustainMin'] as const satisfies readonly (keyof Criterion)[];
 
-/** Reads a field from an unknown input. Anything that is not an object has no fields. */
+/**
+ * Reads a field from an unknown input. Anything that is not an object has no fields,
+ * and a field whose read throws (a getter or a Proxy trap) counts as missing.
+ */
 function readField(input: unknown, field: keyof Criterion): unknown {
-  return typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[field] : undefined;
+  if (typeof input !== 'object' || input === null) {
+    return undefined;
+  }
+  try {
+    return (input as Record<string, unknown>)[field];
+  } catch {
+    return undefined;
+  }
 }
 
 /** Checks a criterion. Accepts any input, returns every error found, never throws. */

@@ -84,6 +84,33 @@ describe('validateCriterion', () => {
     });
   });
 
+  it('reports a field whose getter throws as not-integer instead of throwing', () => {
+    const input = {
+      get minCount(): number {
+        throw new Error('boom');
+      },
+      windowMin: 10,
+      sustainMin: 120,
+    };
+    expect(validateCriterion(input)).toEqual({ ok: false, errors: [{ code: 'not-integer', field: 'minCount' }] });
+  });
+
+  it('never throws when a Proxy throws on every read', () => {
+    const input = new Proxy(
+      {},
+      {
+        get(): never {
+          throw new Error('boom');
+        },
+      },
+    );
+    const result = validateCriterion(input);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.map((e) => e.field)).toEqual(['minCount', 'windowMin', 'sustainMin']);
+    }
+  });
+
   it('returns a new object with only the three criterion fields', () => {
     const input = { ...base, extra: 'x' };
     const result = validateCriterion(input);
