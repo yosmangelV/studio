@@ -1,12 +1,5 @@
-import {
-  blocksMeet,
-  blocksNeeded,
-  candidates,
-  consecutiveMetBlocks,
-  entry,
-  isEvaluable,
-  windowMs,
-} from './criterion-grid';
+import { blocksMeet, blocksNeeded, consecutiveMetBlocks, isEvaluable } from './criterion-grid';
+import { sweep } from './criterion-sweep';
 import { Contraction, Criterion, CriterionStatus, EpochMs } from './types';
 
 /*
@@ -18,10 +11,10 @@ import { Contraction, Criterion, CriterionStatus, EpochMs } from './types';
  * `firstMetBetween`, and never loops. Contractions are read only by
  * `start`, so one in progress counts like a finished one.
  *
- * Cost: a block count is O(log n). Evaluating one instant costs O(N log n) with
- * N = sustainMin / windowMin. `evaluateCriterion` walks back only while the
- * blocks keep meeting, in chunks of one sustain period, so a short run does not
- * pay for the whole session.
+ * Cost: both run one sweep over the block events (see criterion-sweep.ts),
+ * O(E log E) with E = n * (N + 2) and N = sustainMin / windowMin. When the
+ * blocks do not meet at `now`, `evaluateCriterion` answers in O(N log n)
+ * without sweeping.
  */
 
 const sortedStarts = (contractions: readonly Contraction[]): number[] =>
@@ -55,28 +48,18 @@ function evaluateSorted(
   });
   if (starts.length === 0 || !blocksMeet(starts, criterion, now)) return notMet();
 
-  const first = starts[0];
-  const chunk = needed * windowMs(criterion);
-  let since: EpochMs | null = entry(starts, criterion, now) ? now : null;
-  let hi = now - 1;
-  while (hi >= first) {
-    const lo = Math.max(first, hi - chunk);
-    const instants = candidates(starts, windowMs(criterion), needed, lo, hi);
-    for (let i = instants.length - 1; i >= 0; i--) {
-      const t = instants[i];
-      if (!blocksMeet(starts, criterion, t))
-        return since === null ? notMet() : { kind: 'met', since };
-      if (entry(starts, criterion, t)) since = t;
-    }
-    hi = lo - 1;
-  }
+  let since: EpochMs | null = null;
+  sweep(starts, criterion, now, [now], (t, runSince) => {
+    if (t === now) since = runSince;
+    return false;
+  });
   return since === null ? notMet() : { kind: 'met', since };
 }
 
 /**
- * First instant in (from, to] where the criterion is met, or null. Checks
- * `from + 1`, every candidate boundary instant (b and b + 1) in range, and `to`,
- * so a met state shorter than a tick is not missed. `from >= to` gives null.
+ * First instant in (from, to] where the criterion is met, or null. Visits
+ * `from + 1`, every instant in range where the state can change, and `to`, so
+ * a met state shorter than a tick is not missed. `from >= to` gives null.
  */
 export function firstMetBetween(
   contractions: readonly Contraction[],
@@ -85,14 +68,13 @@ export function firstMetBetween(
   to: EpochMs,
 ): EpochMs | null {
   if (from >= to || !isEvaluable(criterion)) return null;
-  const starts = sortedStarts(contractions);
-  const instants = new Set([
-    from + 1,
-    ...candidates(starts, windowMs(criterion), blocksNeeded(criterion), from + 1, to),
-    to,
-  ]);
-  for (const t of [...instants].sort((a, b) => a - b)) {
-    if (evaluateSorted(starts, criterion, t).kind === 'met') return t;
-  }
-  return null;
+  let found: EpochMs | null = null;
+  sweep(sortedStarts(contractions), criterion, to, [from + 1, to], (t, since) => {
+    if (t > from && since !== null) {
+      found = t;
+      return true;
+    }
+    return false;
+  });
+  return found;
 }

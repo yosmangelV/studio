@@ -393,4 +393,29 @@ describe('performance (one 30 s tick)', () => {
     expect(evaluate).toBeLessThan(1000);
     expect(between).toBeLessThan(1000);
   });
+
+  it('worst case with uneven starts 1/1/240 (no recount per candidate)', () => {
+    const worst: Criterion = { minCount: 1, windowMin: 1, sustainMin: 240 };
+    // Small offsets between starts multiply the distinct candidate instants.
+    const contractions = contractionsAt(
+      T0,
+      Array.from({ length: 960 }, (_, i) => i * 30 * SEC + ((i * 997) % 5000)),
+      SEC,
+    );
+    const now = T0 + 8 * HOUR;
+    expect(evaluateCriterion(contractions, worst, now)).toEqual({ kind: 'met', since: T0 + 4 * HOUR });
+    const evaluate = measure('uneven evaluateCriterion at the end', 5, () =>
+      evaluateCriterion(contractions, worst, now),
+    );
+    const between = measure('uneven firstMetBetween over 30 s', 5, () =>
+      firstMetBetween(contractions, worst, now - 30 * SEC, now),
+    );
+    const whole = measure('uneven firstMetBetween over the whole session', 5, () =>
+      firstMetBetween(contractions, worst, T0, now),
+    );
+    // Measured about 50 ms each on a laptop (it took seconds before the sweep).
+    expect(evaluate).toBeLessThan(1000);
+    expect(between).toBeLessThan(1000);
+    expect(whole).toBeLessThan(1000);
+  });
 });
