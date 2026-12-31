@@ -1,0 +1,109 @@
+// =============================================================================
+// Baby Guide: brand tokens
+// Remaps the Studio design-system tokens to a calm, low-glare palette for use at
+// night. Components consume the role tokens (`--bg-*`) or the remapped DS tokens
+// (`--color-*`), never a hex value. Every pair is checked by `npm run test:contrast`
+// (projects/baby-guide/contrast.config.json).
+//
+// The two mixins hold the values. They apply to :root in the app, and to
+// `.theme-baby-guide` in Storybook (styles/storybook.scss).
+// =============================================================================
+
+@mixin baby-guide-light {
+  // Ground
+  --bg-surface-app:     #fbf7f2;
+  --bg-surface-raised:  #f3ede4;
+  --bg-surface-overlay: #e9e1d5;
+
+  // Text
+  --bg-text-primary:   #1d2b2a;
+  --bg-text-secondary: #3d4f4d;
+  --bg-text-muted:     #55655f;
+
+  // Brand: fills only (buttons, bars); white text on it. Text and focus use --bg-brand-text.
+  --bg-brand:      #1f6a64;
+  --bg-brand-dark: #17524d;
+  --bg-brand-text: #17625c;
+
+  // Alert: the "time to go" state. A fill with white text, and a text role.
+  --bg-alert:      #a3321f;
+  --bg-alert-text: #9a2f1d;
+
+  // DS remap
+  --color-primary-50:  #e3f0ee;
+  --color-primary-100: #cfe5e2;
+  --color-primary-500: var(--bg-brand);
+  --color-primary-600: var(--bg-brand-dark);
+  --color-primary-700: var(--bg-brand-dark);
+
+  --color-surface:         var(--bg-surface-app);
+  --color-surface-raised:  var(--bg-surface-raised);
+  --color-surface-overlay: var(--bg-surface-overlay);
+  --color-surface-sunken:  #e1d8c9;
+
+  --color-text-primary:   var(--bg-text-primary);
+  --color-text-secondary: var(--bg-text-secondary);
+  --color-text-tertiary:  var(--bg-text-muted);
+  --color-text-link:      var(--bg-brand-text);
+  --color-text-accent:    var(--bg-brand-text);
+  --color-text-on-primary: #ffffff;
+
+  --color-border:        #ddd3c4;
+  --color-border-strong: #6f7d78;
+  --color-border-focus:  var(--bg-brand-text);
+
+  --color-error:       var(--bg-alert-text);
+  --color-error-solid: var(--bg-alert);
+  // Darker than the DS defaults: they miss 4.5:1 on the warm raised and overlay surfaces.
+  --color-success:     #12602f;
+  --color-warning:     #8a4106;
+}
+
+@mixin baby-guide-dark {
+  // Ground: near-black with a warm-teal cast, never pure black or pure white (glare at night).
+  --bg-surface-app:     #10171a;
+  --bg-surface-raised:  #19242a;
+  --bg-surface-overlay: #24333a;
+
+  --bg-text-primary:   #e8edeb;
+  --bg-text-secondary: #bcc7c4;
+  --bg-text-muted:     #a6b3af;
+
+  --bg-brand:      #1f6a64;
+  --bg-brand-dark: #17524d;
+  --bg-brand-text: #7fd6cb;
+
+  --bg-alert:      #b83a25;
+  --bg-alert-text: #ffb4a3;
+
+  --color-primary-50:  #14302e;
+  --color-primary-100: #1b423f;
+  --color-primary-500: var(--bg-brand);
+  --color-primary-600: var(--bg-brand-dark);
+  --color-primary-700: var(--bg-brand-dark);
+
+  --color-surface:         var(--bg-surface-app);
+  --color-surface-raised:  var(--bg-surface-raised);
+  --color-surface-overlay: var(--bg-surface-overlay);
+  --color-surface-sunken:  #0a0f11;
+
+  --color-text-primary:   var(--bg-text-primary);
+  --color-text-secondary: var(--bg-text-secondary);
+  --color-text-tertiary:  var(--bg-text-muted);
+  --color-text-link:      var(--bg-brand-text);
+  --color-text-accent:    var(--bg-brand-text);
+  --color-text-on-primary: #ffffff;
+
+  --color-border:        #24333a;
+  --color-border-strong: #7f908b;
+  --color-border-focus:  var(--bg-brand-text);
+
+  --color-error:       var(--bg-alert-text);
+  --color-error-solid: var(--bg-alert);
+}
+
+// Typography: the system face. No webfont keeps the app fully offline and fast to open.
+:root {
+  --bg-font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: var(--bg-font-body);
+}

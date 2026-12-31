@@ -5,6 +5,7 @@ const config: StorybookConfig = {
     '../projects/design-system/src/lib/atoms/**/*.stories.@(ts|mdx)',
     '../projects/design-system/src/lib/molecules/**/*.stories.@(ts|mdx)',
     '../projects/design-system/src/lib/organisms/**/*.stories.@(ts|mdx)',
+    '../projects/baby-guide/src/**/*.stories.@(ts|mdx)',
   ],
   addons: ['@storybook/addon-docs'],
   framework: {
