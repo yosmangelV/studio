@@ -1,0 +1,22 @@
+<div class="display">
+  <p class="display__elapsed" data-testid="counter-elapsed">
+    <span class="display__caption">{{
+      inProgress() ? 'Contracción en curso' : 'Sin contracción en curso'
+    }}</span>
+    <span class="display__figure">{{ elapsed() }}</span>
+  </p>
+  <p class="display__count" data-testid="counter-count">
+    Contracciones: <strong>{{ count() }}</strong>
+  </p>
+  <p class="display__announcement" role="status" data-testid="counter-announcement">
+    {{ announcement() }}
+  </p>
+  <dl class="display__stats">
+    @for (stat of statViews(); track stat.testId) {
+      <div class="display__stat">
+        <dt class="display__label">{{ stat.label }}</dt>
+        <dd class="display__value" [attr.data-testid]="stat.testId">{{ stat.value }}</dd>
+      </div>
+    }
+  </dl>
+</div>
